@@ -1,0 +1,366 @@
+#include "NPC.h"
+#include "World.h"
+#include <algorithm>
+#include <cmath>
+
+static const float PI = 3.14159265f;
+static const int IX[4] = {0, 1, 0, -1};     // dir ke hisaab se chaurahe ka index badlav
+static const int IZ[4] = {1, 0, -1, 0};
+static const float kLane = 3.0f;            // sadak ki beech-line se lane ki doori
+static const int kN = World::kBlocks;
+
+static float lc(int k) { return (k - World::kBlocks * 0.5f) * World::kPitch; }
+static float blockCenter(int i) { return (i - (World::kBlocks - 1) * 0.5f) * World::kPitch; }
+static bool inRange(int a, int b) { return a >= 0 && a <= kN && b >= 0 && b <= kN; }
+
+static float wrapPi(float a) {
+    while (a > PI) a -= 2.0f * PI;
+    while (a < -PI) a += 2.0f * PI;
+    return a;
+}
+
+// Camera ke saamne aur paas hai to hi draw karo
+static bool seen(Vec3 p, Vec3 camPos, Vec3 camFwd, float maxDist) {
+    Vec3 d = p - camPos;
+    float dist = length(d);
+    if (dist > maxDist) return false;
+    if (dist < 20.0f) return true;
+    return dot(d, camFwd) > 0.2f * dist;
+}
+
+float NPCSystem::rnd01() {
+    rng_ = rng_ * 1664525u + 1013904223u;
+    return (float)(rng_ >> 8) / 16777216.0f;
+}
+
+int NPCSystem::rndInt(int n) {
+    int v = (int)(rnd01() * n);
+    return v >= n ? n - 1 : v;
+}
+
+// ---------------------------------------------------------------------------
+// Init
+// ---------------------------------------------------------------------------
+
+void NPCSystem::init(int pedCount, int carCount) {
+    const Vec3 shirts[6] = {
+        Vec3(0.95f, 0.40f, 0.55f), Vec3(0.30f, 0.75f, 0.85f), Vec3(0.98f, 0.80f, 0.25f),
+        Vec3(0.55f, 0.85f, 0.45f), Vec3(0.90f, 0.90f, 0.92f), Vec3(0.65f, 0.45f, 0.90f)
+    };
+    const Vec3 skins[3] = {
+        Vec3(0.87f, 0.67f, 0.52f), Vec3(0.63f, 0.45f, 0.33f), Vec3(0.95f, 0.80f, 0.68f)
+    };
+    const Vec3 hairs[3] = {
+        Vec3(0.12f, 0.08f, 0.06f), Vec3(0.35f, 0.22f, 0.10f), Vec3(0.75f, 0.65f, 0.35f)
+    };
+    const Vec3 pants[2] = { Vec3(0.15f, 0.17f, 0.30f), Vec3(0.65f, 0.58f, 0.42f) };
+
+    for (int v = 0; v < 6; v++) {
+        Vec3 shirt = shirts[v], skin = skins[v % 3], hair = hairs[(v + 1) % 3];
+        MeshBuilder b;
+        b.addBox(Vec3(0, 1.10f, 0), Vec3(0.50f, 0.60f, 0.28f), shirt);
+        b.addBox(Vec3(0, 1.62f, 0), Vec3(0.30f, 0.30f, 0.30f), skin);
+        b.addBox(Vec3(0, 1.80f, -0.01f), Vec3(0.33f, 0.08f, 0.33f), hair);
+        for (int s = -1; s <= 1; s += 2) {
+            b.addBox(Vec3(0.34f * s, 1.23f, 0), Vec3(0.14f, 0.30f, 0.16f), shirt);
+            b.addBox(Vec3(0.34f * s, 0.97f, 0), Vec3(0.12f, 0.22f, 0.14f), skin);
+        }
+        bodies_[v].set(b);
+    }
+    for (int p = 0; p < 2; p++) {
+        MeshBuilder l;
+        l.addBox(Vec3(0, 0.45f, 0), Vec3(0.20f, 0.70f, 0.24f), pants[p]);
+        l.addBox(Vec3(0, 0.05f, 0.03f), Vec3(0.22f, 0.10f, 0.30f), Vec3(0.95f, 0.95f, 0.95f));
+        legs_[p].set(l);
+    }
+
+    // Log: footpath par ghoomte hue
+    const float h = World::kBlock * 0.5f - 0.6f;
+    peds_.clear();
+    for (int i = 0; i < pedCount; i++) {
+        Ped p;
+        p.bi = rndInt(kN);
+        p.bj = rndInt(kN);
+        p.s = rnd01() * 8.0f * h;
+        p.sign = rnd01() < 0.5f ? 1 : -1;
+        p.speed = 1.2f + rnd01() * 0.8f;
+        p.variant = rndInt(6);
+        p.phase = rnd01() * 6.28f;
+        Vec3 f;
+        pedPose(p, p.pos, f);
+        p.yaw = std::atan2(f.x, f.z);
+        peds_.push_back(p);
+    }
+
+    // Traffic
+    cars_.clear();
+    cars_.resize(carCount);
+    for (Car& c : cars_) spawnCar(c);
+}
+
+// ---------------------------------------------------------------------------
+// Pedestrians
+// ---------------------------------------------------------------------------
+
+void NPCSystem::pedPose(const Ped& p, Vec3& pos, Vec3& fwd) const {
+    const float h = World::kBlock * 0.5f - 0.6f;
+    const float L = 8.0f * h;
+    float t = std::fmod(p.s, L);
+    if (t < 0.0f) t += L;
+    int side = std::min(3, (int)(t / (2.0f * h)));
+    float u = t - side * 2.0f * h;
+
+    float ox = 0, oz = 0, fx = 0, fz = 0;
+    switch (side) {
+        case 0: ox = -h + u; oz = -h;     fx = 1;  fz = 0;  break;
+        case 1: ox = h;      oz = -h + u; fx = 0;  fz = 1;  break;
+        case 2: ox = h - u;  oz = h;      fx = -1; fz = 0;  break;
+        default: ox = -h;    oz = h - u;  fx = 0;  fz = -1; break;
+    }
+    pos = Vec3(blockCenter(p.bi) + ox, 0.0f, blockCenter(p.bj) + oz);
+    fwd = Vec3(fx * p.sign, 0.0f, fz * p.sign);
+}
+
+// ---------------------------------------------------------------------------
+// Traffic
+// ---------------------------------------------------------------------------
+
+void NPCSystem::spawnCar(Car& c) {
+    const Vec3 palette[8] = {
+        Vec3(0.90f, 0.15f, 0.25f), Vec3(0.10f, 0.75f, 0.80f), Vec3(0.98f, 0.82f, 0.15f),
+        Vec3(0.95f, 0.45f, 0.70f), Vec3(0.92f, 0.92f, 0.95f), Vec3(0.55f, 0.35f, 0.90f),
+        Vec3(0.25f, 0.65f, 0.35f), Vec3(0.95f, 0.55f, 0.15f)
+    };
+
+    for (int attempt = 0; attempt < 8; attempt++) {
+        c.dir = rndInt(4);
+        int a = rndInt(kN + 1);     // kaun si sadak
+        int m = rndInt(kN);         // kaun sa hissa (do chaurahon ke beech)
+        float along = 12.0f + rnd01() * 20.0f;
+        switch (c.dir) {
+            case 0: c.pos = Vec3(lc(a) - kLane, 0, lc(m) + along);     c.tx = a;     c.tz = m + 1; break;
+            case 1: c.pos = Vec3(lc(m) + along, 0, lc(a) + kLane);     c.tx = m + 1; c.tz = a;     break;
+            case 2: c.pos = Vec3(lc(a) + kLane, 0, lc(m + 1) - along); c.tx = a;     c.tz = m;     break;
+            default: c.pos = Vec3(lc(m + 1) - along, 0, lc(a) - kLane); c.tx = m;    c.tz = a;     break;
+        }
+        // Player ke shuruaati chaurahe se thoda door
+        if (std::sqrt(c.pos.x * c.pos.x + c.pos.z * c.pos.z) > 30.0f) break;
+    }
+
+    c.yaw = c.dir * PI * 0.5f;
+    c.speed = 0.0f;
+    c.cruise = 9.0f + rnd01() * 4.0f;
+    c.steer = 0.0f;
+    c.turning = false;
+    c.turned = 0.0f;
+    c.v.init(c.pos, c.yaw, palette[rndInt(8)]);
+    pickPlan(c);
+}
+
+void NPCSystem::pickPlan(Car& c) {
+    int ld = (c.dir + 1) % 4;
+    int rd = (c.dir + 3) % 4;
+    float ws = inRange(c.tx + IX[c.dir], c.tz + IZ[c.dir]) ? 0.55f : 0.0f;
+    float wl = inRange(c.tx + IX[ld], c.tz + IZ[ld]) ? 0.20f : 0.0f;
+    float wr = inRange(c.tx + IX[rd], c.tz + IZ[rd]) ? 0.25f : 0.0f;
+    float total = ws + wl + wr;
+    if (total <= 0.0f) { c.plan = 0; return; }
+
+    float r = rnd01() * total;
+    if (r < ws) c.plan = 0;
+    else if (r < ws + wl) c.plan = 1;
+    else c.plan = 2;
+}
+
+void NPCSystem::finishTurn(Car& c) {
+    int nd = (c.plan == 2) ? (c.dir + 3) % 4 : (c.dir + 1) % 4;
+    Vec3 C(lc(c.tx), 0, lc(c.tz));
+
+    c.yaw = nd * PI * 0.5f;                       // exact disha
+    if (nd == 0 || nd == 2) c.pos.x = C.x + (nd == 0 ? -kLane : kLane);   // lane par snap
+    else                    c.pos.z = C.z + (nd == 1 ? kLane : -kLane);
+
+    c.dir = nd;
+    c.tx += IX[nd];
+    c.tz += IZ[nd];
+    c.turning = false;
+    pickPlan(c);
+}
+
+void NPCSystem::stepCar(Car& c, float dt) {
+    float targetSpeed = c.cruise;
+    float targetSteer = 0.0f;
+
+    if (!c.turning) {
+        Vec3 f(std::sin(c.yaw), 0, std::cos(c.yaw));
+        Vec3 right(-f.z, 0, f.x);
+        Vec3 C(lc(c.tx), 0, lc(c.tz));
+        float remaining = dot(C - c.pos, f);       // chaurahe ke beech tak kitna bacha
+
+        // Aage usi lane me gaadi ho to uski speed se milao
+        for (const Car& o : cars_) {
+            if (&o == &c || o.dir != c.dir || o.turning) continue;
+            Vec3 d = o.pos - c.pos;
+            float ahead = dot(d, f);
+            float lat = std::fabs(dot(d, right));
+            if (ahead > 0.0f && ahead < 16.0f && lat < 1.6f) {
+                float allowed = std::max(0.0f, o.speed * 0.9f + (ahead - 8.0f) * 0.8f);
+                targetSpeed = std::min(targetSpeed, allowed);
+            }
+        }
+        if (c.plan != 0 && remaining < 22.0f) targetSpeed = std::min(targetSpeed, 6.5f);
+
+        float k = (targetSpeed < c.speed) ? 4.0f : 1.5f;
+        c.speed += (targetSpeed - c.speed) * (1.0f - std::exp(-k * dt));
+        c.pos = c.pos + f * (c.speed * dt);
+
+        if (c.plan == 0) {
+            if (remaining <= 0.0f) {               // seedha nikal gayi
+                c.tx += IX[c.dir];
+                c.tz += IZ[c.dir];
+                pickPlan(c);
+            }
+        } else if (remaining <= (c.plan == 2 ? 7.0f : 6.0f)) {
+            c.turning = true;                      // mudna shuru
+            c.turned = 0.0f;
+        }
+    } else {
+        float R = (c.plan == 2) ? 4.0f : 9.0f;     // right tight, left bada
+        c.speed += (6.0f - c.speed) * (1.0f - std::exp(-3.0f * dt));
+
+        float dy = c.speed / R * dt;
+        if (c.turned + dy > PI * 0.5f) dy = PI * 0.5f - c.turned;
+        c.yaw += (c.plan == 2 ? -dy : dy);         // right = yaw ghatta hai
+        c.turned += dy;
+
+        Vec3 f2(std::sin(c.yaw), 0, std::cos(c.yaw));
+        c.pos = c.pos + f2 * (c.speed * dt);
+        targetSteer = (c.plan == 2) ? 0.45f : -0.45f;
+
+        if (c.turned >= PI * 0.5f - 1e-4f) finishTurn(c);
+        
+    }
+
+    c.steer += (targetSteer - c.steer) * (1.0f - std::exp(-8.0f * dt));
+    c.v.setPose(c.pos, c.yaw, c.speed, c.steer, dt);
+}
+
+// ---------------------------------------------------------------------------
+// Update / Draw
+// ---------------------------------------------------------------------------
+
+void NPCSystem::update(float dt) {
+    for (Ped& p : peds_) {
+        Vec3 base, f;
+
+        if (p.knockT > 0.0f) {
+            // Gira hua: udta hua, phir padha hua, phir uthta hua
+            p.knockT -= dt;
+            p.knockAge += dt;
+            p.off = p.off + p.kvel * dt;
+            p.kvel = p.kvel * std::exp(-3.0f * dt);
+
+            pedPose(p, base, f);       // s ruka hua hai, footpath ka point wahi rehta hai
+            p.fall = std::min(1.0f, p.knockAge / 0.3f) *
+                     std::min(1.0f, std::max(0.0f, p.knockT) / 1.2f);
+            float hop = (p.knockAge < 0.6f) ? 0.5f * std::sin(p.knockAge / 0.6f * PI) : 0.0f;
+            p.pos = base + p.off + Vec3(0.0f, hop + 0.16f * p.fall, 0.0f);
+            continue;
+        }
+
+        p.s += p.sign * p.speed * dt;
+        p.phase += p.speed * dt * 2.6f;
+        pedPose(p, base, f);
+
+        p.off = p.off * std::exp(-2.5f * dt);      // uthne ke baad dheere footpath par wapas
+        p.fall = 0.0f;
+        p.pos = base + p.off;
+
+        float target = std::atan2(f.x, f.z);
+        p.yaw += wrapPi(target - p.yaw) * (1.0f - std::exp(-8.0f * dt));
+    }
+
+    for (Car& c : cars_) stepCar(c, dt);
+
+    // Traffic ki gaadiyon se bhi takkar
+    for (const Car& c : cars_)
+        checkHits(c.pos, Vec3(std::sin(c.yaw), 0.0f, std::cos(c.yaw)), c.speed);
+}
+
+void NPCSystem::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd, int gen) {
+    auto drawMesh = [&](Mesh& m, const Mat4& model) {
+        sh.world.setMat4("uMVP", vp * model);
+        sh.world.setMat4("uModel", model);
+        m.draw(gen);
+    };
+
+      for (Ped& p : peds_) {
+        if (!seen(p.pos, camPos, camFwd, cullDistance)) continue;
+
+        // fall = 0 khada, 1 = aage ki taraf muh ke bal zameen par
+        Mat4 base = Mat4::translate(p.pos) * Mat4::rotateY(p.yaw)
+                  * Mat4::rotateX(p.fall * 1.5708f);
+        drawMesh(bodies_[p.variant], base);
+
+        float swing = (p.fall > 0.001f) ? 0.0f : std::sin(p.phase) * 0.7f;
+        Mesh& leg = legs_[p.variant & 1];
+        for (int s = -1; s <= 1; s += 2) {
+            float ang = (s < 0) ? swing : -swing;
+            Mat4 m = base * Mat4::translate(Vec3(0.14f * s, 0, 0))
+                   * Mat4::translate(Vec3(0, 0.80f, 0)) * Mat4::rotateX(ang)
+                   * Mat4::translate(Vec3(0, -0.80f, 0));
+            drawMesh(leg, m);
+        }
+    }
+
+    for (Car& c : cars_) {
+        if (!seen(c.pos, camPos, camFwd, cullDistance + 40.0f)) continue;
+        c.v.draw(sh, vp, gen);
+    }
+}
+
+void NPCSystem::collideWith(Vehicle& other) {
+    for (Car& c : cars_) {
+        if (c.v.collideWith(other)) {
+            c.pos = c.v.pos();                       // asli state me wapas likho
+            c.speed = std::max(0.0f, c.v.speed());   // traffic ulti nahi chalti
+        }
+    }
+}
+
+bool NPCSystem::pushOut(Vec3& p, float radius) const {
+    bool moved = false;
+    for (const Car& c : cars_) moved |= c.v.pushOut(p, radius);
+    return moved;
+}
+
+// Gaadi ke 3 gol (aage, beech, peeche) se paidal log takrate hain
+void NPCSystem::checkHits(Vec3 vpos, Vec3 vfwd, float vspeed) {
+    if (std::fabs(vspeed) < 2.5f) return;               // dheere gaadi se kuch nahi hota
+
+    Vec3 c[3] = { vpos + vfwd * 1.4f, vpos, vpos - vfwd * 1.4f };
+    for (Ped& p : peds_) {
+        if (p.knockT > 0.0f) continue;                  // pehle se gira hua
+        for (int k = 0; k < 3; k++) {
+            Vec3 d = p.pos - c[k];
+            d.y = 0.0f;
+            float dist = length(d);
+            if (dist >= 1.4f) continue;                 // gaadi 1.05 + insaan 0.35
+
+            Vec3 away = (dist > 1e-3f) ? d * (1.0f / dist) : vfwd;
+            Vec3 v = vfwd * (vspeed * 0.9f) + away * 3.0f;
+            float sp = length(v);
+            if (sp > 14.0f) v = v * (14.0f / sp);
+
+            p.kvel = v;
+            p.knockT = 3.5f;
+            p.knockAge = 0.0f;
+            p.yaw = std::atan2(v.x, v.z);               // udte hue usi taraf muh
+            break;
+        }
+    }
+}
+
+void NPCSystem::hitByVehicles(const Vehicle* v, int n) {
+    for (int i = 0; i < n; i++) checkHits(v[i].pos(), v[i].forward(), v[i].speed());
+}

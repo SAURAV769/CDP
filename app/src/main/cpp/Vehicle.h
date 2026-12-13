@@ -1,0 +1,51 @@
+#pragma once
+#include "Math.h"
+#include "Mesh.h"
+#include "Shader.h"
+#include "Input.h"
+#include "Collision.h"
+
+class Vehicle {
+public:
+    void init(Vec3 pos, float yaw, Vec3 bodyColor);
+
+    // driven = true ho to Input se chalti hai (joystick: gas/steer, Jump = handbrake,
+    // Sprint = boost). False ho to dheere ruk jati hai.
+    void update(float dt, const Input& in, bool driven, const Collision& col, float worldHalf);
+
+    // shaders.world pehle se use() + lights set hone chahiye (World::draw ke baad)
+    void draw(ShaderLib& shaders, const Mat4& viewProj, int contextGeneration);
+
+    Vec3 pos() const { return pos_; }
+    float yaw() const { return yaw_; }
+    float speed() const { return speed_; }           // m/s, aage = +
+    Vec3 forward() const { return Vec3(std::sin(yaw_), 0.0f, std::cos(yaw_)); }
+    Vec3 exitPoint() const;                           // gaadi ke baayein, jahan player utarta hai
+        // Gaadi-gaadi takkar: dono ko alag karta hai aur speed badalta hai. True = takrayi.
+    bool collideWith(Vehicle& other);
+    // Paidal circle (player) ko gaadi se bahar dhakelta hai. True = hilaya.
+    bool pushOut(Vec3& p, float radius) const;
+    // Traffic AI ke liye: physics ke bina seedha jagah tay karo
+    void setPose(Vec3 pos, float yaw, float speed, float steer, float dt) {
+        pos_ = pos; yaw_ = yaw; speed_ = speed; steer_ = steer;
+        roll_ += speed * dt / 0.35f;
+    }
+    // ---- Tuning ----
+    float maxSpeed = 28.0f;      // ~100 km/h
+    float reverseMax = 8.0f;
+    float accel = 14.0f;
+    float brake = 26.0f;
+    float maxSteer = 0.55f;      // radians
+    float wheelBase = 2.6f;
+
+private:
+    void buildMeshes(Vec3 color);
+
+    Vec3 pos_;
+    float yaw_ = 0.0f;           // +Z = aage
+    float speed_ = 0.0f;
+    float steer_ = 0.0f;         // + = daayein
+    float roll_ = 0.0f;          // pahiye ka ghumav
+
+    Mesh body_, wheel_;
+};

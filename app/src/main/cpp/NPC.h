@@ -1,0 +1,70 @@
+#pragma once
+#include <vector>
+#include "Math.h"
+#include "Mesh.h"
+#include "Shader.h"
+#include "Vehicle.h"
+
+class NPCSystem {
+public:
+    // Sirf CPU par meshes + spawn (GL ki zarurat nahi)
+    void init(int pedCount = 36, int carCount = 12);
+    void update(float dt);
+        // Gaadiyon se takkar (player ki / khadi gaadiyan). Traffic ki takkar andar hi check hoti hai.
+    void hitByVehicles(const Vehicle* v, int n);
+    // Gaadiyan jo traffic ke raste me aa sakti hain (khadi gaadiyan + player ki gaadi)
+    void setObstacles(const Vec3* p, int n) { obst_.assign(p, p + n); }
+    // Traffic ki gaadiyon se takkar
+    void collideWith(Vehicle& other);
+    bool pushOut(Vec3& p, float radius) const;
+    
+    // shaders.world pehle se use() + lights set hone chahiye (World::draw ke baad)
+    void draw(ShaderLib& shaders, const Mat4& viewProj, Vec3 camPos, Vec3 camForward,
+              int contextGeneration);
+
+    float cullDistance = 120.0f;   // isse door wale draw nahi hote
+
+private:
+    struct Ped {
+        int bi = 0, bj = 0;        // kis block ke footpath par
+        float s = 0;               // perimeter par kitna chal chuka
+        float speed = 1.5f;
+        int sign = 1;              // +1 ya -1 (ghadi ki disha / ulti)
+        int variant = 0;
+        float phase = 0, yaw = 0;
+        Vec3 pos;
+        Vec3 off;              // footpath se hat gaya (dhakke ke baad)
+        Vec3 kvel;             // dhakke ki speed
+        float knockT = 0.0f;   // > 0 = gira hua
+        float knockAge = 0.0f;
+        float fall = 0.0f;     // 0 = khada ... 1 = zameen par
+    };
+
+    struct Car {
+        Vehicle v;
+        Vec3 pos;
+        float yaw = 0, speed = 0, cruise = 10.0f, steer = 0;
+        int dir = 0;               // 0:+Z 1:+X 2:-Z 3:-X
+        int tx = 0, tz = 0;        // jis chaurahe ki taraf ja rahi hai (line index)
+        int plan = 0;              // 0 seedha, 1 left, 2 right
+        bool turning = false;
+        float turned = 0;
+    };
+
+    void spawnCar(Car& c);
+    void pickPlan(Car& c);
+    void stepCar(Car& c, float dt);
+    void finishTurn(Car& c);
+    void pedPose(const Ped& p, Vec3& pos, Vec3& fwd) const;
+    void checkHits(Vec3 vpos, Vec3 vfwd, float vspeed);
+    
+    float rnd01();
+    int rndInt(int n);
+
+    std::vector<Ped> peds_;
+    std::vector<Car> cars_;
+    std::vector<Vec3> obst_;    
+    Mesh bodies_[6];
+    Mesh legs_[2];
+    unsigned rng_ = 20261212u;
+};

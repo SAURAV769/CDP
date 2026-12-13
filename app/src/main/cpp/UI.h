@@ -1,0 +1,62 @@
+#pragma once
+#include <string>
+#include <vector>
+#include <GLES3/gl3.h>
+#include "Math.h"
+#include "Shader.h"
+#include "Renderer.h"
+#include "Input.h"
+#include "Story.h"
+
+// Main har frame ye bharke deta hai
+struct Hud {
+    bool driving = false;
+    bool nearCar = false;     // paidal hai aur gaadi paas hai
+    float speedKmh = 0.0f;
+    float hours = 12.0f;
+    Vec3 pos;                 // player/gaadi ki jagah
+    float camYaw = 0.0f;
+};
+
+class UI {
+public:
+    // Sabse last me call karo (sab 3D draw hone ke baad)
+    void draw(const Renderer& r, const Input& in, const Story& story, const Hud& hud);
+
+private:
+    struct Col { float r, g, b, a; };
+    struct P { float x, y; };
+
+    bool ensure(int generation);
+    void begin();
+    void end();
+    void flush();
+
+    // Shapes
+    void rect(float x, float y, float w, float h, Col c);
+    void tri(P a, P b, P c, Col col);
+    void quad(P a, P b, P c, P d, Col col);
+    void circle(float cx, float cy, float r, Col c);
+    void ring(float cx, float cy, float r0, float r1, Col c);
+
+    // Text (5x7 bitmap font)
+    void text(float x, float y, const std::string& s, int scale, Col c);
+    void textShadow(float x, float y, const std::string& s, int scale, Col c);
+    float textW(const std::string& s, int scale) const;
+
+    // Screens
+    void drawMinimap(const Story& story, const Hud& hud);
+    void drawControls(const Input& in, const Hud& hud, bool cutscene);
+    void drawPanels(const Story& story, const Hud& hud);
+    void drawDialogue(const Story& story, bool cutscene);
+
+    Shader sh_;
+    GLuint vao_ = 0, vbo_ = 0;
+    GLint locScreen_ = -1;
+    int gen_ = -1;
+    bool ok_ = false;
+
+    std::vector<float> verts_;   // x, y, r, g, b, a
+    float W_ = 0, H_ = 0;
+    int S_ = 3;                  // text scale (screen ke hisaab se)
+};

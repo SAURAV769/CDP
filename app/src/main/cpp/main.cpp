@@ -1,0 +1,270 @@
+#include <android_native_app_glue.h>
+#include <android/looper.h>
+#include <chrono>
+#include "Log.h"
+#include "Renderer.h"
+#include "Input.h"
+#include "Shader.h"
+#include "Mesh.h"
+#include "Math.h"
+#include "Camera.h"
+#include "Collision.h"
+#include "Player.h"
+#include "World.h"
+#include "Vehicle.h"
+#include "NPC.h"
+#include "Story.h"
+#include "UI.h"
+
+using Clock = std::chrono::steady_clock;
+static float wrapPi(float a) {
+    const float PI = 3.14159265f;
+    while (a > PI) a -= 2.0f * PI;
+    while (a < -PI) a += 2.0f * PI;
+    return a;
+}
+
+
+struct Game {
+    android_app* app = nullptr;
+    Renderer renderer;
+    Input input;
+    ShaderLib shaders;
+    Camera camera;
+    Player player;
+    World world;
+    NPCSystem npcs;
+    Story story;
+    UI ui;
+    bool nearCar = false;
+    Vec3 hudPos;
+
+    static const int kCars = 6;
+    Vehicle cars[kCars];
+    int drivingCar = -1;          // -1 = paidal
+
+    bool hasFocus = false;
+    bool ready = false;
+    Clock::time_point lastFrame = Clock::now();
+
+    bool isActive() const { return hasFocus && renderer.isReady(); }
+
+    void ensureInit() {
+        if (ready) return;
+        world.init();
+        player.init(Vec3(0, 0, 0));                 // chaurahe ke beech
+        player.worldHalfSize = world.halfSize() - 1.0f;
+
+        const float PI = 3.14159265f;
+                cars[0].init(Vec3(-5.3f, 0, 10),    0.0f,        Vec3(0.90f, 0.15f, 0.25f));
+        cars[1].init(Vec3( 5.3f, 0, -14),   PI,          Vec3(0.10f, 0.75f, 0.80f));
+        cars[2].init(Vec3(-53.3f, 0, 30),   0.0f,        Vec3(0.98f, 0.82f, 0.15f));
+        cars[3].init(Vec3( 53.3f, 0, -40),  PI,          Vec3(0.95f, 0.45f, 0.70f));
+        cars[4].init(Vec3( 22.0f, 0, 5.3f),  PI * 0.5f,  Vec3(0.92f, 0.92f, 0.95f));
+        cars[5].init(Vec3(-30.0f, 0, -5.3f), -PI * 0.5f, Vec3(0.55f, 0.35f, 0.90f));
+        
+        npcs.init();
+        story.init();
+        story.timedChallenges = true;
+        camera.snapTo(player.pos());
+        ready = true;
+    }
+
+    void update(float dt) {
+        input.update(dt);
+        ensureInit();
+
+        // ---- Story ----
+        Vec3 carPos[kCars];
+        for (int i = 0; i < kCars; i++) carPos[i] = cars[i].pos();
+        Story::Context sc;
+        sc.focusPos = (drivingCar >= 0) ? cars[drivingCar].pos() : player.pos();
+        sc.drivingCar = drivingCar;
+        sc.actionPressed = input.pressed(BTN_ACTION);
+        sc.carPos = carPos;
+        sc.carCount = kCars;
+        story.update(dt, sc);
+
+        bool cut = story.inCutscene();      // cutscene me player/gaadi freeze
+
+        Vec3 rp;
+        if (story.takeRespawn(rp)) {        // mission fail: shuruaati jagah par wapas
+            if (drivingCar >= 0)
+                cars[drivingCar].setPose(rp, cars[drivingCar].yaw(), 0.0f, 0.0f, 0.0f);
+            else
+                player.teleport(rp);
+            camera.snapTo(rp);
+        }
+
+        // Action: paas ki gaadi me baitho / gaadi se utro
+        if (!cut && input.pressed(BTN_ACTION)) {
+            if (drivingCar >= 0) {
+                player.teleport(cars[drivingCar].exitPoint());
+                drivingCar = -1;
+            } else {
+                int best = -1;
+                float bestD = 4.5f;
+                for (int i = 0; i < kCars; i++) {
+                    float d = length(cars[i].pos() - player.pos());
+                    if (d < bestD) { bestD = d; best = i; }
+                }
+                if (best >= 0) drivingCar = best;
+            }
+        }
+        bool driving = drivingCar >= 0;
+
+        camera.update(dt, input);
+
+        if (!cut) {
+            if (driving) {
+                Vehicle& c = cars[drivingCar];
+                if (std::fabs(input.lookX()) < 0.0005f && std::fabs(c.speed()) > 2.0f) {
+                    float target = c.yaw() + 3.14159265f;
+                    camera.setYaw(camera.yaw() + wrapPi(target - camera.yaw()) * (1.0f - std::exp(-2.0f * dt)));
+                }
+            } else {
+                player.update(dt, input, camera, world.collision());
+            }
+        }
+
+        for (int i = 0; i < kCars; i++) {
+            cars[i].update(dt, input, (i == drivingCar) && !cut, world.collision(), world.halfSize());
+        }
+
+        Vec3 focus = driving ? cars[drivingCar].pos() : player.pos();
+        if (driving) player.teleport(focus);
+        camera.setTarget(focus);
+        camera.distance += ((driving ? 9.0f : 6.5f) - camera.distance) * (1.0f - std::exp(-4.0f * dt));
+
+        // Cutscene camera
+        Vec3 ce, cf;
+        if (story.cutsceneCamera(ce, cf)) camera.setOverride(ce, cf);
+        else camera.clearOverride();
+
+
+        hudPos = focus;
+        nearCar = false;
+        if (!driving && !cut) {
+            for (int i = 0; i < kCars; i++)
+                if (length(cars[i].pos() - player.pos()) < 4.5f) nearCar = true;
+        }
+        world.update(dt);
+        npcs.update(dt);
+        
+        // ---- Takkar ----
+        Vec3 ob[kCars];
+        for (int i = 0; i < kCars; i++) ob[i] = cars[i].pos();
+        npcs.setObstacles(ob, kCars);
+
+        for (int i = 0; i < kCars; i++) {
+            for (int j = i + 1; j < kCars; j++) cars[i].collideWith(cars[j]);
+            npcs.collideWith(cars[i]);
+        }
+        
+
+        // Paidal player gaadiyon ke andar se nahi nikal sakta
+        if (!driving && !cut) {
+            Vec3 pp = player.pos();
+            bool moved = false;
+            for (int i = 0; i < kCars; i++) moved |= cars[i].pushOut(pp, player.radius);
+            moved |= npcs.pushOut(pp, player.radius);
+            if (moved) player.nudge(pp);
+        }   
+        npcs.hitByVehicles(cars, kCars);
+    }
+
+        void render() {
+        renderer.beginFrame();
+        int gen = renderer.contextGeneration();
+        if (shaders.ensure(gen)) {
+            ensureInit();
+            world.draw(shaders, camera, renderer.aspect(), gen);
+            Mat4 vp = camera.viewProj(renderer.aspect());
+            for (int i = 0; i < kCars; i++) cars[i].draw(shaders, vp, gen);
+            Vec3 camFwd = normalize(camera.focus() - camera.eye());
+            npcs.draw(shaders, vp, camera.eye(), camFwd, gen);
+            if (drivingCar < 0) player.draw(shaders, vp, gen);
+            story.drawMarker(shaders, vp, gen);
+
+            Hud hud;
+            hud.driving = (drivingCar >= 0);
+            hud.nearCar = nearCar;
+            hud.speedKmh = hud.driving ? std::fabs(cars[drivingCar].speed()) * 3.6f : 0.0f;
+            hud.hours = world.hours();
+            hud.pos = hudPos;
+            hud.camYaw = camera.yaw();
+            ui.draw(renderer, input, story, hud);
+        }
+        renderer.endFrame();      // ye sabse last
+    }
+};
+
+static void onAppCmd(android_app* app, int32_t cmd) {
+    Game* g = static_cast<Game*>(app->userData);
+    switch (cmd) {
+        case APP_CMD_INIT_WINDOW:
+            if (app->window) {
+                g->renderer.init(app->window);
+                g->lastFrame = Clock::now();
+            }
+            break;
+        case APP_CMD_TERM_WINDOW:
+            g->renderer.shutdown();
+            break;
+        case APP_CMD_WINDOW_RESIZED:
+        case APP_CMD_CONFIG_CHANGED:
+            g->renderer.resize();
+            break;
+        case APP_CMD_GAINED_FOCUS:
+            g->hasFocus = true;
+            g->lastFrame = Clock::now();
+            break;
+        case APP_CMD_LOST_FOCUS:
+            g->hasFocus = false;
+            break;
+        default:
+            break;
+    }
+}
+
+static int32_t onInputEvent(android_app* app, AInputEvent* event) {
+    Game* g = static_cast<Game*>(app->userData);
+    return g->input.handleEvent(event, g->renderer.width(), g->renderer.height()) ? 1 : 0;
+}
+
+void android_main(android_app* app) {
+    LOGI("Vice Phone starting");
+
+    Game game;
+    game.app = app;
+    app->userData = &game;
+    app->onAppCmd = onAppCmd;
+    app->onInputEvent = onInputEvent;
+
+    while (true) {
+        int events = 0;
+        android_poll_source* source = nullptr;
+
+        // Active: don't block. Paused/background: sleep until an event arrives.
+        while (ALooper_pollOnce(game.isActive() ? 0 : -1, nullptr, &events,
+                               reinterpret_cast<void**>(&source)) >= 0) {
+            if (source) source->process(app, source);
+
+            if (app->destroyRequested) {
+                game.renderer.shutdown();
+                LOGI("Vice Phone exiting");
+                return;
+            }
+        }
+
+        if (game.isActive()) {
+            auto now = Clock::now();
+            float dt = std::chrono::duration<float>(now - game.lastFrame).count();
+            game.lastFrame = now;
+            if (dt > 0.05f) dt = 0.05f;   // clamp: lag spike ke baad physics na toote
+
+            game.update(dt);
+            game.render();
+        }
+    }
+}
