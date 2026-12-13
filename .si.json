@@ -25,6 +25,10 @@
     ".sh": {
       "enabled": true,
       "run": "bash-language-server start"
+    },
+    ".yml": {
+      "enabled": true,
+      "run": "yaml-language-server --stdio"
     }
   }
 }
