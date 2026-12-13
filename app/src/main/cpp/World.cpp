@@ -34,6 +34,7 @@ static const Vec3 kSidewalk(0.56f, 0.55f, 0.60f);
 static const Vec3 kGrass(0.25f, 0.58f, 0.32f);
 static const Vec3 kPath(0.85f, 0.78f, 0.62f);
 static const Vec3 kWater(0.10f, 0.45f, 0.60f);
+static const Vec3 kSand(0.84f, 0.76f, 0.55f);
 static const Vec3 kDash(0.95f, 0.85f, 0.40f);
 static const Vec3 kRoof(0.20f, 0.20f, 0.25f);
 static const Vec3 kWindow(1.0f, 0.85f, 0.45f);
@@ -146,10 +147,12 @@ void World::init() {
     inited_ = true;
 
     buildBase();
-    chunks_.reserve(kBlocks * kBlocks);
+    chunks_.reserve(kBlocks * kBlocks + 64);
     for (int i = 0; i < kBlocks; i++)
         for (int j = 0; j < kBlocks; j++)
             buildBlock(i, j);
+         
+    buildLand();
 }
 
 void World::buildBase() {
@@ -158,8 +161,8 @@ void World::buildBase() {
     const float R2 = kRoad * 0.5f;
     const float B2 = kBlock * 0.5f;
 
-    // Samundar (shehar ke charon taraf, thoda neeche)
-    flat(b, -900, -900, 900, 900, -0.5f, kWater);
+    // Samundar ... se // Bahar door tak zameen (pani baad me)
+        flat(b, -900, -900, 900, 900, -0.1f, kSand);
 
     // Sadkein: vertical patti poori lambai me
     for (int k = 0; k <= N; k++) {
@@ -317,3 +320,42 @@ void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
         if (sphereVisible(f, c.center, c.radius)) c.mesh.draw(gen);
     }
 }
+
+
+// Shehar ke charon taraf zameen: andar ghaas + palm, sabse bahar ret ki patti
+void World::buildLand() {
+    const float T = 75.0f;
+    const int n = (int)(2.0f * kLandHalf / T);      // 8 x 8 tiles
+
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            float x0 = -kLandHalf + i * T, x1 = x0 + T;
+            float z0 = -kLandHalf + j * T, z1 = z0 + T;
+            float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
+
+            if (std::fabs(cx) < kHalf && std::fabs(cz) < kHalf) continue;   // andar shehar hai
+
+            bool sand = (i == 0 || j == 0 || i == n - 1 || j == n - 1);
+            float v = 0.92f + 0.16f * rand01(i, j, 300);                    // halka rang farak
+            Vec3 col = sand ? kSand * v : kGrass * v;
+
+            MeshBuilder b;
+            flat(b, x0, z0, x1, z1, 0.0f, col);
+
+            int count = sand ? (int)(hash3(i, j, 310) % 3u) : 1 + (int)(hash3(i, j, 310) % 4u);
+            for (int k = 0; k < count; k++) {
+                float px = x0 + 8.0f + rand01(i, j, 320 + k) * (T - 16.0f);
+                float pz = z0 + 8.0f + rand01(i, j, 340 + k) * (T - 16.0f);
+                float h = 5.0f + rand01(i, j, 360 + k) * 3.0f;
+                addPalm(b, col_, px, pz, h);
+            }
+
+            Chunk c;
+            c.mesh.set(b);
+            c.center = Vec3(cx, 5.0f, cz);
+            c.radius = 60.0f;
+            chunks_.push_back(std::move(c));
+        }
+    }
+}
+

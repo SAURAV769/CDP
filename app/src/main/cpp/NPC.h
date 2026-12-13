@@ -4,12 +4,16 @@
 #include "Mesh.h"
 #include "Shader.h"
 #include "Vehicle.h"
+#include "Collision.h"
 
 class NPCSystem {
 public:
     // Sirf CPU par meshes + spawn (GL ki zarurat nahi)
     void init(int pedCount = 36, int carCount = 12);
     void update(float dt);
+    void setCollision(const Collision* c) { world_ = c; }
+    void setPlayerPos(Vec3 p) { playerPos_ = p; }
+    bool pushOutPeds(Vec3& p, float radius);     // player aur paidal log ek doosre ko dhakelte hain
         // Gaadiyon se takkar (player ki / khadi gaadiyan). Traffic ki takkar andar hi check hoti hai.
     void hitByVehicles(const Vehicle* v, int n);
     // Gaadiyan jo traffic ke raste me aa sakti hain (khadi gaadiyan + player ki gaadi)
@@ -37,7 +41,8 @@ private:
         Vec3 kvel;             // dhakke ki speed
         float knockT = 0.0f;   // > 0 = gira hua
         float knockAge = 0.0f;
-        float fall = 0.0f;     // 0 = khada ... 1 = zameen par
+        float fall = 0.0f;
+        float wait = 0.0f;     // gaadi ke saamne kitni der se ruka hai     // 0 = khada ... 1 = zameen par
     };
 
     struct Car {
@@ -54,16 +59,21 @@ private:
     void spawnCar(Car& c);
     void pickPlan(Car& c);
     void stepCar(Car& c, float dt);
+    bool mustYield(const Car& c) const;
     void finishTurn(Car& c);
     void pedPose(const Ped& p, Vec3& pos, Vec3& fwd) const;
     void checkHits(Vec3 vpos, Vec3 vfwd, float vspeed);
+    void keepOut(Ped& p);      // imaarat/ped ko deewar se bahar rakho
     
     float rnd01();
     int rndInt(int n);
 
     std::vector<Ped> peds_;
     std::vector<Car> cars_;
+    std::vector<Vec3> extra_;  // khadi/player ki gaadiyon ke gol (rukavat)
     std::vector<Vec3> obst_;    
+        const Collision* world_ = nullptr;
+    Vec3 playerPos_ = Vec3(100000.0f, 0.0f, 100000.0f);
     Mesh bodies_[6];
     Mesh legs_[2];
     unsigned rng_ = 20261212u;

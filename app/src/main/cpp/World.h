@@ -14,7 +14,7 @@ public:
     static constexpr float kRoad   = 12.0f;     // sadak ki chaudai
     static constexpr float kPitch  = kBlock + kRoad;
     static constexpr float kHalf   = kBlocks * kPitch * 0.5f + kRoad * 0.5f;   // = 150
-
+    static constexpr float kLandHalf = 300.0f;   // shehar + charon taraf zameen (chalne ka poora area)
     // Sirf CPU par meshes + collision banata hai (GL ki zarurat nahi)
     void init();
     void update(float dt);
@@ -26,7 +26,7 @@ public:
     Collision& collision() { return col_; }
     const Collision& collision() const { return col_; }
 
-    float halfSize() const { return kHalf; }
+    float halfSize() const { return kLandHalf; }
     float hours() const { return hours_; }          // 0..24
     void setHours(float h);
 
@@ -45,6 +45,7 @@ private:
 
     void buildBase();
     void buildBlock(int i, int j);
+        void buildLand();
 
     Mesh base_;                  // sadkein + samundar (hamesha draw)
     std::vector<Chunk> chunks_;  // har block alag

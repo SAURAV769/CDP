@@ -264,10 +264,15 @@ void UI::drawMinimap(const Story& story, const Hud& hud) {
     glEnable(GL_SCISSOR_TEST);
     glScissor((GLint)mx0, (GLint)(h - (my0 + size)), (GLsizei)size, (GLsizei)size);
 
-    rect(mx0, my0, size, size, {0.05f, 0.18f, 0.25f, 0.92f});                       // samundar
+        rect(mx0, my0, size, size, {0.35f, 0.30f, 0.22f, 0.95f});                       // bahar ki zameen
+    const float land = World::kLandHalf;
+    worldRect(-land, -land, land, land, {0.80f, 0.72f, 0.52f, 1.0f});               // ret ki patti
+    worldRect(-(land - 75.0f), -(land - 75.0f), land - 75.0f, land - 75.0f,
+              {0.28f, 0.55f, 0.30f, 1.0f});                                         // ghaas
     const float half = World::kHalf;
     worldRect(-half, -half, half, half, {0.20f, 0.22f, 0.28f, 1.0f});               // shehar
-
+    
+    
     const int N = World::kBlocks;
     const float R2 = World::kRoad * 0.5f;
     for (int k = 0; k <= N; k++) {

@@ -42,7 +42,7 @@ cat > "$OUT/AndroidManifest.xml" <<'EOF'
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28"/>
     <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
     <application
-        android:label="Vice Phone"
+        android:label="CDP"
         android:hasCode="false"
         android:allowBackup="false"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">

@@ -64,6 +64,7 @@ struct Game {
         cars[5].init(Vec3(-30.0f, 0, -5.3f), -PI * 0.5f, Vec3(0.55f, 0.35f, 0.90f));
         
         npcs.init();
+        npcs.setCollision(&world.collision());
         story.init();
         story.timedChallenges = true;
         camera.snapTo(player.pos());
@@ -162,14 +163,17 @@ struct Game {
         }
         
 
-        // Paidal player gaadiyon ke andar se nahi nikal sakta
+         npcs.setPlayerPos(driving ? Vec3(100000.0f, 0.0f, 100000.0f) : player.pos());
+
+        // Paidal player gaadiyon aur logon ke andar se nahi nikal sakta
         if (!driving && !cut) {
             Vec3 pp = player.pos();
             bool moved = false;
             for (int i = 0; i < kCars; i++) moved |= cars[i].pushOut(pp, player.radius);
             moved |= npcs.pushOut(pp, player.radius);
+            moved |= npcs.pushOutPeds(pp, player.radius);
             if (moved) player.nudge(pp);
-        }   
+        }
         npcs.hitByVehicles(cars, kCars);
     }
 

@@ -209,7 +209,10 @@ void NPCSystem::stepCar(Car& c, float dt) {
             }
         }
         if (c.plan != 0 && remaining < 22.0f) targetSpeed = std::min(targetSpeed, 6.5f);
-
+        // Chaurahe par: andar koi aur gaadi ho to stop-line par ruko
+        if (remaining > 8.0f && remaining < 24.0f && mustYield(c))
+            targetSpeed = std::min(targetSpeed, std::max(0.0f, (remaining - 8.0f) * 0.7f));
+            
         float k = (targetSpeed < c.speed) ? 4.0f : 1.5f;
         c.speed += (targetSpeed - c.speed) * (1.0f - std::exp(-k * dt));
         c.pos = c.pos + f * (c.speed * dt);
@@ -240,7 +243,24 @@ void NPCSystem::stepCar(Car& c, float dt) {
         if (c.turned >= PI * 0.5f - 1e-4f) finishTurn(c);
         
     }
-
+    // Imaarat/ped se takkar: kisi ke dhakke se bhi andar na ghuse
+    if (world_) {
+        Vec3 fw(std::sin(c.yaw), 0.0f, std::cos(c.yaw));
+        const float offs[3] = {1.4f, 0.0f, -1.4f};
+        bool hitWall = false;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int n = 0; n < 3; n++) {
+                Vec3 q = c.pos + fw * offs[n];
+                Vec3 before = q;
+                if (world_->resolveCircle(q, 1.05f, 1.5f)) {
+                    c.pos = c.pos + (q - before);
+                    hitWall = true;
+                }
+            }
+        }
+        if (hitWall) c.speed *= 0.6f;
+    }
+    
     c.steer += (targetSteer - c.steer) * (1.0f - std::exp(-8.0f * dt));
     c.v.setPose(c.pos, c.yaw, c.speed, c.steer, dt);
 }
@@ -250,6 +270,16 @@ void NPCSystem::stepCar(Car& c, float dt) {
 // ---------------------------------------------------------------------------
 
 void NPCSystem::update(float dt) {
+    // Rukavat: player/khadi gaadiyon ke gol + traffic ki gaadiyon ke gol
+    std::vector<Vec3> blk = extra_;
+    blk.push_back(playerPos_);
+    for (const Car& c : cars_) {
+        Vec3 cf(std::sin(c.yaw), 0.0f, std::cos(c.yaw));
+        blk.push_back(c.pos + cf * 1.4f);
+        blk.push_back(c.pos);
+        blk.push_back(c.pos - cf * 1.4f);
+    }
+
     for (Ped& p : peds_) {
         Vec3 base, f;
 
@@ -265,28 +295,54 @@ void NPCSystem::update(float dt) {
                      std::min(1.0f, std::max(0.0f, p.knockT) / 1.2f);
             float hop = (p.knockAge < 0.6f) ? 0.5f * std::sin(p.knockAge / 0.6f * PI) : 0.0f;
             p.pos = base + p.off + Vec3(0.0f, hop + 0.16f * p.fall, 0.0f);
+            keepOut(p);
             continue;
         }
 
-        p.s += p.sign * p.speed * dt;
-        p.phase += p.speed * dt * 2.6f;
+        // Aage gaadi ho to ruko
         pedPose(p, base, f);
+        Vec3 ahead = base + f * 1.1f;
+        bool blocked = false;
+        for (const Vec3& b : blk) {
+            Vec3 d = ahead - b;
+            d.y = 0.0f;
+            if (length(d) < 1.45f) { blocked = true; break; }
+        }
+        if (blocked) {
+            p.wait += dt;
+            if (p.wait > 4.0f) { p.sign = -p.sign; p.wait = 0.0f; }   // 4 sec baad ulta chalo
+        } else {
+            p.wait = 0.0f;
+            p.s += p.sign * p.speed * dt;
+            p.phase += p.speed * dt * 2.6f;
+        }
 
+        pedPose(p, base, f);
         p.off = p.off * std::exp(-2.5f * dt);      // uthne ke baad dheere footpath par wapas
         p.fall = 0.0f;
         p.pos = base + p.off;
+        keepOut(p);
 
         float target = std::atan2(f.x, f.z);
         p.yaw += wrapPi(target - p.yaw) * (1.0f - std::exp(-8.0f * dt));
     }
 
     for (Car& c : cars_) stepCar(c, dt);
-
+    // Traffic ki gaadiyan ek doosre ke andar se na guzrein
+    auto sync = [](Car& c) { c.pos = c.v.pos(); c.speed = std::max(0.0f, c.v.speed()); };
+    for (size_t i = 0; i < cars_.size(); i++) {
+        for (size_t j = i + 1; j < cars_.size(); j++) {
+            if (cars_[i].v.collideWith(cars_[j].v)) {
+                sync(cars_[i]);
+                sync(cars_[j]);
+            }
+        }
+    }
+    
     // Traffic ki gaadiyon se bhi takkar
     for (const Car& c : cars_)
         checkHits(c.pos, Vec3(std::sin(c.yaw), 0.0f, std::cos(c.yaw)), c.speed);
 }
-
 void NPCSystem::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd, int gen) {
     auto drawMesh = [&](Mesh& m, const Mat4& model) {
         sh.world.setMat4("uMVP", vp * model);
@@ -336,9 +392,9 @@ bool NPCSystem::pushOut(Vec3& p, float radius) const {
 
 // Gaadi ke 3 gol (aage, beech, peeche) se paidal log takrate hain
 void NPCSystem::checkHits(Vec3 vpos, Vec3 vfwd, float vspeed) {
-    if (std::fabs(vspeed) < 2.5f) return;               // dheere gaadi se kuch nahi hota
-
+    bool fast = std::fabs(vspeed) >= 2.5f;
     Vec3 c[3] = { vpos + vfwd * 1.4f, vpos, vpos - vfwd * 1.4f };
+
     for (Ped& p : peds_) {
         if (p.knockT > 0.0f) continue;                  // pehle se gira hua
         for (int k = 0; k < 3; k++) {
@@ -348,6 +404,16 @@ void NPCSystem::checkHits(Vec3 vpos, Vec3 vfwd, float vspeed) {
             if (dist >= 1.4f) continue;                 // gaadi 1.05 + insaan 0.35
 
             Vec3 away = (dist > 1e-3f) ? d * (1.0f / dist) : vfwd;
+
+            if (!fast) {
+                // Dheeri gaadi: girao mat, bas bahar dhakel do
+                float pen = 1.4f - dist;
+                p.off = p.off + away * pen;
+                p.pos = p.pos + away * pen;
+                keepOut(p);
+                break;
+            }
+
             Vec3 v = vfwd * (vspeed * 0.9f) + away * 3.0f;
             float sp = length(v);
             if (sp > 14.0f) v = v * (14.0f / sp);
@@ -362,5 +428,74 @@ void NPCSystem::checkHits(Vec3 vpos, Vec3 vfwd, float vspeed) {
 }
 
 void NPCSystem::hitByVehicles(const Vehicle* v, int n) {
-    for (int i = 0; i < n; i++) checkHits(v[i].pos(), v[i].forward(), v[i].speed());
+    extra_.clear();
+    for (int i = 0; i < n; i++) {
+        Vec3 f = v[i].forward();
+        extra_.push_back(v[i].pos() + f * 1.4f);        // log in par ruk jaate hain
+        extra_.push_back(v[i].pos());
+        extra_.push_back(v[i].pos() - f * 1.4f);
+        checkHits(v[i].pos(), f, v[i].speed());
+    }
 }
+    // Kya is gaadi ko chaurahe par kisi aur ko pehle jaane dena chahiye?
+bool NPCSystem::mustYield(const Car& c) const {
+    Vec3 C(lc(c.tx), 0.0f, lc(c.tz));
+    for (const Car& o : cars_) {
+        if (&o == &c) continue;
+        if (o.dir == c.dir) continue;                                // ek hi disha me: koi dikkat nahi
+        if (o.dir == (c.dir + 2) % 4 && c.plan != 1 && o.plan != 1) continue;   // aamne-saamne, dono seedhe/right
+
+        Vec3 d = o.pos - C;
+        bool inZone = std::fabs(d.x) < 7.0f && std::fabs(d.z) < 7.0f;   // chaurahe ke andar
+        if (inZone) return true;
+
+        bool sameTarget = (o.tx == c.tx && o.tz == c.tz);
+        if (sameTarget && length(d) < 20.0f && &o < &c) return true;    // pehle aane wala / kam number wala
+    }
+    return false;
+}
+
+// Player aur paidal log ek doosre ke andar se nahi guzar sakte
+bool NPCSystem::pushOutPeds(Vec3& p, float radius) {
+    bool moved = false;
+    const float minD = radius + 0.35f;
+    for (Ped& q : peds_) {
+        if (q.knockT > 0.0f) continue;                 // gira hua
+        Vec3 d = p - q.pos;
+        d.y = 0.0f;
+        float dist = length(d);
+        if (dist >= minD) continue;
+
+        Vec3 n = (dist > 1e-3f) ? d * (1.0f / dist) : Vec3(1.0f, 0.0f, 0.0f);
+        float pen = minD - dist;
+        p = p + n * (pen * 0.6f);                      // player zyada hat'ta hai
+        q.off = q.off - n * (pen * 0.4f);              // ped thoda khisakta hai
+        q.pos = q.pos - n * (pen * 0.4f);
+        keepOut(q);
+        moved = true;
+    }
+    return moved;
+
+}
+
+// Dhakke se hata hua insaan imaarat/palm ke andar ya duniya ke bahar na jaye
+void NPCSystem::keepOut(Ped& p) {
+    Vec3 before = p.pos;
+    Vec3 q = p.pos;
+    q.y = 0.0f;
+    if (world_) world_->resolveCircle(q, 0.35f, 1.8f);
+
+    const float lim = World::kHalf - 0.5f;
+    q.x = std::max(-lim, std::min(lim, q.x));
+    q.z = std::max(-lim, std::min(lim, q.z));
+
+    float dx = q.x - before.x, dz = q.z - before.z;
+    if (dx != 0.0f || dz != 0.0f) {
+        p.off.x += dx;
+        p.off.z += dz;
+        p.pos.x += dx;
+        p.pos.z += dz;
+        p.kvel = p.kvel * 0.3f;          // deewar se takraya, speed gir gayi
+    }
+}
+
