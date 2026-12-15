@@ -13,6 +13,8 @@ public:
     void update(float dt);
     void setCollision(const Collision* c) { world_ = c; }
     void setPlayerPos(Vec3 p) { playerPos_ = p; }
+        // Har frame sabse aakhir me (saari takkar ke baad) chalao: koi insaan imaarat ke andar na rahe
+    void enforceBounds();
     bool pushOutPeds(Vec3& p, float radius);     // player aur paidal log ek doosre ko dhakelte hain
         // Gaadiyon se takkar (player ki / khadi gaadiyan). Traffic ki takkar andar hi check hoti hai.
     void hitByVehicles(const Vehicle* v, int n);
@@ -26,7 +28,7 @@ public:
     void draw(ShaderLib& shaders, const Mat4& viewProj, Vec3 camPos, Vec3 camForward,
               int contextGeneration);
 
-    float cullDistance = 120.0f;   // isse door wale draw nahi hote
+    float cullDistance = 85.0f;   // isse door wale draw nahi hote
 
 private:
     struct Ped {

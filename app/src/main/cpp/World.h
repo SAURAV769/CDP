@@ -28,13 +28,17 @@ public:
 
     float halfSize() const { return kLandHalf; }
     float hours() const { return hours_; }          // 0..24
+        float nightFactor() const;                 // 0 = din, 1 = raat (batti jalne ke liye)
+    Vec3 lastAmbient() const { return lastAmbient_; }
+    Vec3 lastSunColor() const { return lastSun_; }
+    
     void setHours(float h);
 
     // ---- Tuning ----
     float dayLengthSec = 480.0f;   // poora din-raat itne real seconds me
     bool paused = false;
-    float fogStart = 90.0f;
-    float fogEnd = 300.0f;
+    float fogStart = 50.0f;
+    float fogEnd = 170.0f;
 
 private:
     struct Chunk {
@@ -52,4 +56,5 @@ private:
     Collision col_;
     float hours_ = 17.6f;        // sunset se shuru
     bool inited_ = false;
+        Vec3 lastAmbient_, lastSun_;
 };

@@ -1,4 +1,5 @@
 #include "World.h"
+#include "ViewFrustum.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -272,6 +273,14 @@ void World::buildBlock(int i, int j) {
     c.radius = 48.0f;
     chunks_.push_back(std::move(c));
 }
+float World::nightFactor() const {
+    float h = hours_;
+    if (h >= 19.5f || h <= 5.0f) return 1.0f;
+    if (h >= 18.0f) return (h - 18.0f) / 1.5f;       // 18:00 se 19:30 tak dheere jalti hain
+    if (h < 6.5f) return 1.0f - (h - 5.0f) / 1.5f;   // 5:00 se 6:30 tak dheere bujhti hain
+    return 0.0f;
+}
+
 
 void World::setHours(float h) {
     hours_ = std::fmod(h, 24.0f);
@@ -297,6 +306,8 @@ void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
     // Suraj/chand kshitij ke paas ho to roshni dheere ghat jaye (bina jhatke ke badle)
     float k = 0.15f + 0.85f * smoothstep(0.0f, 0.3f, std::fabs(d.y));
     Vec3 sunColor = l.sun * k;
+        lastAmbient_ = l.ambient;
+    lastSun_ = sunColor;
 
     Shader& s = sh.world;
     s.use();
@@ -314,10 +325,12 @@ void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
     s.setMat4("uModel", identity);
 
     base_.draw(gen);
-
-    Frustum f = makeFrustum(vp);
+    ViewFrustum fr;
+    fr.set(vp);
+    Vec3 cp = cam.eye();
     for (Chunk& c : chunks_) {
-        if (sphereVisible(f, c.center, c.radius)) c.mesh.draw(gen);
+        // Dhundh ke paar ya camera ke peeche/side wale block draw hi nahi hote
+        if (fr.visible(c.center, c.radius, cp, fogEnd)) c.mesh.draw(gen);
     }
 }
 

@@ -502,5 +502,15 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
         int sc = S_ * 2;
         textShadow((W_ - textW(s, sc)) * 0.5f, 0.30f * H_, s, sc, {1.0f, 0.85f, 0.25f, std::min(1.0f, story.bannerTime())});
     }
+        // FPS (neeche-left, chhota)
+    {
+        char fb[24];
+        std::snprintf(fb, sizeof(fb), "FPS %d", (int)(hud.fps + 0.5f));
+        int fs = std::max(1, S_ - 1);
+        Col fc = hud.fps >= 50.0f ? Col{0.4f, 1.0f, 0.4f, 0.95f}
+               : hud.fps >= 30.0f ? Col{1.0f, 0.9f, 0.3f, 0.95f}
+                                  : Col{1.0f, 0.3f, 0.25f, 0.95f};
+        textShadow(0.012f * H_, H_ - 0.012f * H_ - 7.0f * fs, fb, fs, fc);
+    }
     end();
 }

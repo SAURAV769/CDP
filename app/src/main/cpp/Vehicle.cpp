@@ -1,6 +1,45 @@
 #include "Vehicle.h"
+#include "Math.h"
 #include <algorithm>
 #include <cmath>
+
+
+// Gol pahiya: axle X ke saath, radius 0.35, chaudai 0.28. Bahar teeliyan taaki ghumta dikhe.
+static void addWheel(MeshBuilder& w) {
+    const int N = 14;
+    const float R = 0.35f, hw = 0.14f, hubR = 0.19f;
+    const float TAU = 6.2831853f;
+    const Vec3 tyre(0.08f, 0.08f, 0.09f);
+    const Vec3 hub(0.70f, 0.70f, 0.75f);
+    const Vec3 spoke(0.88f, 0.88f, 0.92f);
+
+    for (int i = 0; i < N; i++) {
+        float a0 = i * TAU / N, a1 = (i + 1) * TAU / N;
+        float y0 = R * std::cos(a0), z0 = R * std::sin(a0);
+        float y1 = R * std::cos(a1), z1 = R * std::sin(a1);
+
+        // Tyre ka gola (bahar ki taraf)
+        w.addQuad(Vec3(-hw, y0, z0), Vec3(-hw, y1, z1), Vec3(hw, y1, z1), Vec3(hw, y0, z0), tyre);
+
+        // Dono taraf ki side
+        w.addTri(Vec3(hw, 0, 0), Vec3(hw, y0, z0), Vec3(hw, y1, z1), tyre);
+        w.addTri(Vec3(-hw, 0, 0), Vec3(-hw, y1, z1), Vec3(-hw, y0, z0), tyre);
+
+        // Hub (beech ki chamakti gol plate)
+        float hy0 = hubR * std::cos(a0), hz0 = hubR * std::sin(a0);
+        float hy1 = hubR * std::cos(a1), hz1 = hubR * std::sin(a1);
+        float hx = hw + 0.012f;
+        w.addTri(Vec3(hx, 0, 0), Vec3(hx, hy0, hz0), Vec3(hx, hy1, hz1), hub);
+        w.addTri(Vec3(-hx, 0, 0), Vec3(-hx, hy1, hz1), Vec3(-hx, hy0, hz0), hub);
+    }
+
+    // Teeliyan (cross) dono taraf: pahiya ghoomne par ye ghoomti dikhti hain
+    for (int s = -1; s <= 1; s += 2) {
+        float x = s * (hw + 0.026f);
+        w.addBox(Vec3(x, 0, 0), Vec3(0.02f, 0.62f, 0.06f), spoke);
+        w.addBox(Vec3(x, 0, 0), Vec3(0.02f, 0.06f, 0.62f), spoke);
+    }
+}
 
 void Vehicle::init(Vec3 pos, float yaw, Vec3 color) {
     pos_ = pos;
@@ -30,8 +69,7 @@ void Vehicle::buildMeshes(Vec3 color) {
     body_.set(b);
 
     MeshBuilder w;
-    w.addBox(Vec3(0, 0, 0), Vec3(0.28f, 0.70f, 0.70f), Vec3(0.08f, 0.08f, 0.09f));   // tyre
-    w.addBox(Vec3(0, 0, 0), Vec3(0.31f, 0.32f, 0.32f), Vec3(0.70f, 0.70f, 0.75f));   // hub (ghoomta dikhe)
+    addWheel(w);
     wheel_.set(w);
 }
 

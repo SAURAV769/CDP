@@ -15,6 +15,7 @@
 #include "NPC.h"
 #include "Story.h"
 #include "UI.h"
+#include "StreetLight.h"
 
 using Clock = std::chrono::steady_clock;
 static float wrapPi(float a) {
@@ -36,6 +37,10 @@ struct Game {
     NPCSystem npcs;
     Story story;
     UI ui;
+        StreetLights lights;
+        int fpsFrames = 0;
+    float fps = 0.0f;
+    Clock::time_point fpsLast = Clock::now();
     bool nearCar = false;
     Vec3 hudPos;
 
@@ -64,8 +69,10 @@ struct Game {
         cars[5].init(Vec3(-30.0f, 0, -5.3f), -PI * 0.5f, Vec3(0.55f, 0.35f, 0.90f));
         
         npcs.init();
+                lights.init();
         npcs.setCollision(&world.collision());
         story.init();
+                world.setHours(20.5f); //hatana hai thik na 
         story.timedChallenges = true;
         camera.snapTo(player.pos());
         ready = true;
@@ -151,6 +158,8 @@ struct Game {
         }
         world.update(dt);
         npcs.update(dt);
+                lights.update(dt, camera.eye());
+        npcs.setCollision(&world.collision());
         
         // ---- Takkar ----
         Vec3 ob[kCars];
@@ -160,6 +169,7 @@ struct Game {
         for (int i = 0; i < kCars; i++) {
             for (int j = i + 1; j < kCars; j++) cars[i].collideWith(cars[j]);
             npcs.collideWith(cars[i]);
+                        lights.collideWith(cars[i]);
         }
         
 
@@ -172,9 +182,11 @@ struct Game {
             for (int i = 0; i < kCars; i++) moved |= cars[i].pushOut(pp, player.radius);
             moved |= npcs.pushOut(pp, player.radius);
             moved |= npcs.pushOutPeds(pp, player.radius);
+                        moved |= lights.pushOut(pp, player.radius);
             if (moved) player.nudge(pp);
         }
         npcs.hitByVehicles(cars, kCars);
+        npcs.enforceBounds();
     }
 
         void render() {
@@ -182,21 +194,35 @@ struct Game {
         int gen = renderer.contextGeneration();
         if (shaders.ensure(gen)) {
             ensureInit();
+            lights.apply(shaders, hudPos, world.nightFactor());
             world.draw(shaders, camera, renderer.aspect(), gen);
             Mat4 vp = camera.viewProj(renderer.aspect());
             for (int i = 0; i < kCars; i++) cars[i].draw(shaders, vp, gen);
             Vec3 camFwd = normalize(camera.focus() - camera.eye());
             npcs.draw(shaders, vp, camera.eye(), camFwd, gen);
             if (drivingCar < 0) player.draw(shaders, vp, gen);
+                        lights.draw(shaders, vp, camera.eye(), camFwd, gen, world.nightFactor(),
+                        world.lastAmbient(), world.lastSunColor());
             story.drawMarker(shaders, vp, gen);
 
             Hud hud;
+                        fpsFrames++;
+            {
+                Clock::time_point t = Clock::now();
+                float el = std::chrono::duration<float>(t - fpsLast).count();
+                if (el >= 0.5f) {
+                    fps = fpsFrames / el;
+                    fpsFrames = 0;
+                    fpsLast = t;
+                }
+            }
             hud.driving = (drivingCar >= 0);
             hud.nearCar = nearCar;
             hud.speedKmh = hud.driving ? std::fabs(cars[drivingCar].speed()) * 3.6f : 0.0f;
             hud.hours = world.hours();
             hud.pos = hudPos;
             hud.camYaw = camera.yaw();
+                        hud.fps = fps;
             ui.draw(renderer, input, story, hud);
         }
         renderer.endFrame();      // ye sabse last

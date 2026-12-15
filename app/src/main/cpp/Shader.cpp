@@ -18,22 +18,25 @@ uniform vec3 uCamPos;
 out vec3 vColor;
 out vec3 vNormal;
 out float vDist;
+out vec3 vWorld;
 
 void main() {
     vec4 wp = uModel * vec4(aPos, 1.0);
     vNormal = mat3(uModel) * aNormal;   // uniform scale maan kar
     vColor  = aColor;
+    vWorld  = wp.xyz;
     vDist   = length(wp.xyz - uCamPos);
     gl_Position = uMVP * vec4(aPos, 1.0);
 }
 )GLSL";
 
 static const char* kWorldFS = R"GLSL(#version 300 es
-precision mediump float;
+precision highp float;
 
 in vec3 vColor;
 in vec3 vNormal;
 in float vDist;
+in vec3 vWorld;
 
 uniform vec3 uSunDir;     // suraj ki taraf ka direction
 uniform vec3 uSunColor;
@@ -42,12 +45,30 @@ uniform vec3 uFogColor;
 uniform float uFogStart;
 uniform float uFogEnd;
 
+// Street lights (raat ko): paas ke 6 asli point lights
+uniform vec3 uLPos[6];
+uniform vec3 uLCol;
+uniform float uLCount;
+uniform float uLRange;
+
 out vec4 outColor;
 
 void main() {
     vec3 n = normalize(vNormal);
     float d = max(dot(n, normalize(uSunDir)), 0.0);
-    vec3 lit = vColor * (uAmbient + uSunColor * d);
+    vec3 light = uAmbient + uSunColor * d;
+
+    for (int i = 0; i < 6; i++) {
+        if (float(i) >= uLCount) break;
+        vec3 L = uLPos[i] - vWorld;
+        float dist = length(L);
+        float att = clamp(1.0 - dist / uLRange, 0.0, 1.0);
+        att *= att;
+        float ndl = max(dot(n, L / max(dist, 0.001)), 0.0);
+        light += uLCol * (att * ndl);
+    }
+
+    vec3 lit = vColor * light;
     float f = clamp((uFogEnd - vDist) / (uFogEnd - uFogStart), 0.0, 1.0);
     outColor = vec4(mix(uFogColor, lit, f), 1.0);
 }

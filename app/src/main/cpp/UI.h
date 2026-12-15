@@ -16,6 +16,7 @@ struct Hud {
     float hours = 12.0f;
     Vec3 pos;                 // player/gaadi ki jagah
     float camYaw = 0.0f;
+        float fps = 0.0f;
 };
 
 class UI {

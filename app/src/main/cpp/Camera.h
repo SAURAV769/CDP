@@ -34,7 +34,7 @@ public:
     float followSpeed = 10.0f;    // zyada = tez follow
     float minEyeHeight = 0.5f;    // zameen se itna upar hamesha
     float fovy = 1.05f;           // radians (~60 degree)
-    float nearZ = 0.3f, farZ = 400.0f;
+    float nearZ = 0.3f, farZ = 200.0f;
     bool  invertY = false;
 
 private:

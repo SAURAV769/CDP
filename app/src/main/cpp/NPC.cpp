@@ -1,5 +1,7 @@
 #include "NPC.h"
 #include "World.h"
+#include "ViewFrustum.h"
+#include "Log.h"
 #include <algorithm>
 #include <cmath>
 
@@ -349,9 +351,11 @@ void NPCSystem::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd, in
         sh.world.setMat4("uModel", model);
         m.draw(gen);
     };
+        ViewFrustum fr;
+    fr.set(vp);
 
       for (Ped& p : peds_) {
-        if (!seen(p.pos, camPos, camFwd, cullDistance)) continue;
+                if (!fr.visible(p.pos + Vec3(0.0f, 1.0f, 0.0f), 2.5f, camPos, cullDistance)) continue;
 
         // fall = 0 khada, 1 = aage ki taraf muh ke bal zameen par
         Mat4 base = Mat4::translate(p.pos) * Mat4::rotateY(p.yaw)
@@ -370,7 +374,7 @@ void NPCSystem::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd, in
     }
 
     for (Car& c : cars_) {
-        if (!seen(c.pos, camPos, camFwd, cullDistance + 40.0f)) continue;
+                if (!fr.visible(c.pos + Vec3(0.0f, 1.0f, 0.0f), 3.5f, camPos, cullDistance + 25.0f)) continue;
         c.v.draw(sh, vp, gen);
     }
 }
@@ -480,11 +484,11 @@ bool NPCSystem::pushOutPeds(Vec3& p, float radius) {
 
 // Dhakke se hata hua insaan imaarat/palm ke andar ya duniya ke bahar na jaye
 void NPCSystem::keepOut(Ped& p) {
+        if (!world_) { LOGE("NPC keepOut: world_ NULL (setCollision nahi hua)"); return; }
     Vec3 before = p.pos;
     Vec3 q = p.pos;
     q.y = 0.0f;
     if (world_) world_->resolveCircle(q, 0.35f, 1.8f);
-
     const float lim = World::kHalf - 0.5f;
     q.x = std::max(-lim, std::min(lim, q.x));
     q.z = std::max(-lim, std::min(lim, q.z));
@@ -499,3 +503,65 @@ void NPCSystem::keepOut(Ped& p) {
     }
 }
 
+// Koi (x, z) point imaarat/palm ke andar hai?
+static bool pointInBoxes(const Collision* col, float x, float z, float margin) {
+    for (const AABB& b : col->boxes()) {
+        if (x > b.mn.x - margin && x < b.mx.x + margin &&
+            z > b.mn.z - margin && z < b.mx.z + margin) return true;
+    }
+    return false;
+}
+
+void NPCSystem::enforceBounds() {
+    static bool warned = false;
+    if (!world_) {
+        if (!warned) { LOGE("NPC enforceBounds: world_ NULL (setCollision nahi hua)"); warned = true; }
+        return;
+    }
+
+    const float lim = World::kLandHalf - 0.5f;
+
+    for (Ped& p : peds_) {
+        Vec3 q = p.pos;
+        q.y = 0.0f;
+
+        // 1) Paon imaarat/palm se bahar
+        for (int i = 0; i < 4; i++) world_->resolveCircle(q, 0.35f, 1.8f);
+
+        // 2) Gira hua insaan: lait hua sharir (sir tak 1.75 m) bhi andar na ghuse.
+        //    Andar jaye to insaan peeche khisak jata hai.
+        if (p.knockT > 0.0f && p.fall > 0.3f) {
+            Vec3 dir(std::sin(p.yaw), 0.0f, std::cos(p.yaw));
+            for (int it = 0; it < 24; it++) {
+                Vec3 head = q + dir * (1.75f * p.fall);
+                Vec3 mid  = q + dir * (0.90f * p.fall);
+                if (!pointInBoxes(world_, head.x, head.z, 0.15f) &&
+                    !pointInBoxes(world_, mid.x, mid.z, 0.15f)) break;
+                q = q - dir * 0.1f;
+            }
+            for (int i = 0; i < 2; i++) world_->resolveCircle(q, 0.35f, 1.8f);
+        }
+
+        q.x = std::max(-lim, std::min(lim, q.x));
+        q.z = std::max(-lim, std::min(lim, q.z));
+
+        // 3) Itne par bhi paon imaarat ke andar? To seedha footpath par wapas bhej do
+        if (pointInBoxes(world_, q.x, q.z, 0.1f)) {
+            Vec3 base, f;
+            pedPose(p, base, f);
+            p.off = Vec3(0.0f, 0.0f, 0.0f);
+            p.kvel = Vec3(0.0f, 0.0f, 0.0f);
+            p.pos = base;
+            continue;
+        }
+
+        float dx = q.x - p.pos.x, dz = q.z - p.pos.z;
+        if (dx != 0.0f || dz != 0.0f) {
+            p.off.x += dx;
+            p.off.z += dz;
+            p.pos.x += dx;
+            p.pos.z += dz;
+            p.kvel = p.kvel * 0.3f;
+        }
+    }
+}
