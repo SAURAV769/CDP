@@ -1,4 +1,5 @@
-# VicePhone
+# CDP
+Chhota Don Player 
 
 Native Android OpenGL ES 3.0 game (`com.vicephone.game`).
 

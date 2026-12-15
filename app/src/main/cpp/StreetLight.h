@@ -11,7 +11,8 @@ public:
     void update(float dt, Vec3 camPos);          // girne ka animation + dobara khada karna
     void collideWith(const Vehicle& v);          // gaadi ne chhua to khamba gir jata hai
     bool pushOut(Vec3& p, float radius) const;   // paidal player khade khambe ke andar na jaye
-
+    int activeCount() const { return activeCount_; }
+    
     // world.draw se PEHLE call karo: paas ke 6 jalte khambon ko shader me bhejta hai
     void apply(ShaderLib& shaders, Vec3 focus, float night);
 

@@ -6,6 +6,8 @@
 #include "Vehicle.h"
 #include "Collision.h"
 
+class TrafficSignals;
+
 class NPCSystem {
 public:
     // Sirf CPU par meshes + spawn (GL ki zarurat nahi)
@@ -13,6 +15,8 @@ public:
     void update(float dt);
     void setCollision(const Collision* c) { world_ = c; }
     void setPlayerPos(Vec3 p) { playerPos_ = p; }
+    void setSignals(const TrafficSignals* s) { signals_ = s; }
+        
         // Har frame sabse aakhir me (saari takkar ke baad) chalao: koi insaan imaarat ke andar na rahe
     void enforceBounds();
     bool pushOutPeds(Vec3& p, float radius);     // player aur paidal log ek doosre ko dhakelte hain
@@ -74,7 +78,8 @@ private:
     std::vector<Car> cars_;
     std::vector<Vec3> extra_;  // khadi/player ki gaadiyon ke gol (rukavat)
     std::vector<Vec3> obst_;    
-        const Collision* world_ = nullptr;
+    const Collision* world_ = nullptr;
+    const TrafficSignals* signals_ = nullptr;        
     Vec3 playerPos_ = Vec3(100000.0f, 0.0f, 100000.0f);
     Mesh bodies_[6];
     Mesh legs_[2];

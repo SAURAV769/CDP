@@ -1,6 +1,7 @@
 #include "NPC.h"
 #include "World.h"
 #include "ViewFrustum.h"
+#include "TrafficSignal.h"
 #include "Log.h"
 #include <algorithm>
 #include <cmath>
@@ -211,6 +212,19 @@ void NPCSystem::stepCar(Car& c, float dt) {
             }
         }
         if (c.plan != 0 && remaining < 22.0f) targetSpeed = std::min(targetSpeed, 6.5f);
+        
+        // Traffic light: laal/peele par stop-line (chaurahe ke beech se ~8.5 m pehle) par ruko
+        if (signals_) {
+            int axis = (c.dir % 2 == 0) ? 0 : 1;               // dir 0,2 = Z ki disha, dir 1,3 = X ki
+            int st = signals_->state(c.tx, c.tz, axis);
+            const float stopDist = 8.5f;
+            if (st != 0 && remaining > stopDist) {
+                float room = remaining - stopDist;
+                bool go = (st == 1) && (room < c.speed * c.speed / 12.0f);   // peele par rukna mushkil: nikal jao
+                if (!go) targetSpeed = std::min(targetSpeed, room < 0.4f ? 0.0f : room * 1.2f);
+            }
+        }        
+        
         // Chaurahe par: andar koi aur gaadi ho to stop-line par ruko
         if (remaining > 8.0f && remaining < 24.0f && mustYield(c))
             targetSpeed = std::min(targetSpeed, std::max(0.0f, (remaining - 8.0f) * 0.7f));

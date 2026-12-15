@@ -16,6 +16,8 @@
 #include "Story.h"
 #include "UI.h"
 #include "StreetLight.h"
+#include "TrafficSignal.h"
+
 
 using Clock = std::chrono::steady_clock;
 static float wrapPi(float a) {
@@ -37,8 +39,9 @@ struct Game {
     NPCSystem npcs;
     Story story;
     UI ui;
-        StreetLights lights;
-        int fpsFrames = 0;
+    StreetLights lights;
+    TrafficSignals signals; 
+    int fpsFrames = 0;
     float fps = 0.0f;
     Clock::time_point fpsLast = Clock::now();
     bool nearCar = false;
@@ -69,7 +72,9 @@ struct Game {
         cars[5].init(Vec3(-30.0f, 0, -5.3f), -PI * 0.5f, Vec3(0.55f, 0.35f, 0.90f));
         
         npcs.init();
-                lights.init();
+        lights.init();
+        signals.init();
+        npcs.setSignals(&signals);        
         npcs.setCollision(&world.collision());
         story.init();
         
@@ -162,7 +167,8 @@ struct Game {
         }
         world.update(dt);
         npcs.update(dt);
-                lights.update(dt, camera.eye());
+        lights.update(dt, camera.eye());
+        signals.update(dt);                
         npcs.setCollision(&world.collision());
         
         // ---- Takkar ----
@@ -205,12 +211,13 @@ struct Game {
             Vec3 camFwd = normalize(camera.focus() - camera.eye());
             npcs.draw(shaders, vp, camera.eye(), camFwd, gen);
             if (drivingCar < 0) player.draw(shaders, vp, gen);
-                        lights.draw(shaders, vp, camera.eye(), camFwd, gen, world.nightFactor(),
-                        world.lastAmbient(), world.lastSunColor());
+            lights.draw(shaders, vp, camera.eye(), camFwd, gen, world.nightFactor(),
+            world.lastAmbient(), world.lastSunColor());
+            signals.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),(float)lights.activeCount());  
             story.drawMarker(shaders, vp, gen);
 
             Hud hud;
-                        fpsFrames++;
+            fpsFrames++;
             {
                 Clock::time_point t = Clock::now();
                 float el = std::chrono::duration<float>(t - fpsLast).count();
@@ -226,7 +233,7 @@ struct Game {
             hud.hours = world.hours();
             hud.pos = hudPos;
             hud.camYaw = camera.yaw();
-                        hud.fps = fps;
+            hud.fps = fps;
             ui.draw(renderer, input, story, hud);
         }
         renderer.endFrame();      // ye sabse last
