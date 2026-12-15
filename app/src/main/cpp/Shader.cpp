@@ -96,6 +96,42 @@ void main() {
 }
 )GLSL";
 
+// Sun/Moon: camera ke saamne ek billboard, additive chamak
+static const char* kSunVS = R"GLSL(#version 300 es
+uniform mat4 uVP;
+uniform vec3 uCenter;
+uniform vec3 uRight;
+uniform vec3 uUp;
+uniform float uSize;
+out vec2 vUV;
+void main() {
+    vec2 c = vec2(float(((gl_VertexID & 1) << 1) - 1),
+                  float((((gl_VertexID >> 1) & 1) << 1) - 1));
+    vUV = c;
+    vec3 p = uCenter + (uRight * c.x + uUp * c.y) * uSize;
+    vec4 clip = uVP * vec4(p, 1.0);
+    clip.z = clip.w * 0.9999;          // hamesha sabse door (far plane se kat na jaye)
+    gl_Position = clip;
+}
+)GLSL";
+
+static const char* kSunFS = R"GLSL(#version 300 es
+precision mediump float;
+in vec2 vUV;
+uniform vec3 uColor;
+uniform float uCore;    // gol disc ka radius
+uniform float uGlow;    // chamak (halo) ki taqat
+out vec4 outColor;
+void main() {
+    float d = length(vUV);
+    float disc = 1.0 - smoothstep(uCore * 0.9, uCore, d);
+    float halo = exp(-d * 3.4) * uGlow * (1.0 - smoothstep(0.7, 1.0, d));
+    float a = clamp(disc + halo, 0.0, 1.0);
+    vec3 col = mix(uColor, vec3(1.0), disc * 0.6);     // beech me safed-garam
+    outColor = vec4(col, a);
+}
+)GLSL";
+
 // ---------------------------------------------------------------------------
 // Shader
 // ---------------------------------------------------------------------------
@@ -178,10 +214,13 @@ bool ShaderLib::ensure(int contextGeneration) {
     if (contextGeneration == generation_) return ok_;
 
     generation_ = contextGeneration;
-    world.reset();
+        world.reset();
     sky.reset();
+    sun.reset();
 
-    ok_ = world.build(kWorldVS, kWorldFS) && sky.build(kSkyVS, kSkyFS);
+    ok_ = world.build(kWorldVS, kWorldFS) && sky.build(kSkyVS, kSkyFS) &&
+          sun.build(kSunVS, kSunFS);
+          
     LOGI("Shaders %s (context #%d)", ok_ ? "ready" : "FAILED", contextGeneration);
     return ok_;
 }
@@ -193,5 +232,32 @@ void ShaderLib::drawSky(Vec3 topColor, Vec3 horizonColor) {
 
     glDisable(GL_DEPTH_TEST);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+    glEnable(GL_DEPTH_TEST);
+}
+
+
+void ShaderLib::drawSun(const Mat4& vp, Vec3 camEye, Vec3 dir, Vec3 color,
+                        float size, float core, float glow) {
+    Vec3 up0 = (std::fabs(dir.y) > 0.95f) ? Vec3(1.0f, 0.0f, 0.0f) : Vec3(0.0f, 1.0f, 0.0f);
+    Vec3 right = normalize(cross(up0, dir));
+    Vec3 up = cross(dir, right);
+
+    sun.use();
+    sun.setMat4("uVP", vp);
+    sun.setVec3("uCenter", camEye + dir * 100.0f);
+    sun.setVec3("uRight", right);
+    sun.setVec3("uUp", up);
+    sun.setFloat("uSize", size);
+    sun.setVec3("uColor", color);
+    sun.setFloat("uCore", core);
+    sun.setFloat("uGlow", glow);
+
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);               // chamak jud jaye
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_BLEND);
+    glEnable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST);
 }

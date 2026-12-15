@@ -72,8 +72,12 @@ struct Game {
                 lights.init();
         npcs.setCollision(&world.collision());
         story.init();
-                world.setHours(20.5f); //hatana hai thik na 
+        
         story.timedChallenges = true;
+        
+       //world.setHours(17.9f);      // TEST: sooraj doobta hua
+     //   world.paused = true;        // TEST: samay yahin ruka rahe
+        
         camera.snapTo(player.pos());
         ready = true;
     }

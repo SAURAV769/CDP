@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const float kMinPitch = -0.15f;   // thoda neeche se upar dekhna
+static const float kMinPitch = -0.90f;   // thoda neeche se upar dekhna
 static const float kMaxPitch = 1.25f;    // lagbhag upar se
 
 void Camera::update(float dt, const Input& in) {

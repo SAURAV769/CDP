@@ -28,13 +28,18 @@ class ShaderLib {
 public:
     Shader world;   // flat color + sun light + fog (meshes ke liye)
     Shader sky;     // sunset gradient background
-
+    Shader sun;     // suraj/chand ka chamakta gola
+    
     // Har frame draw se pehle call karo: renderer.contextGeneration() do.
     // false aaye to shaders ban hi nahi paye, draw mat karo.
     bool ensure(int contextGeneration);
 
     // Poori screen par gradient. Depth ko chhedta nahi. Mesh draw karne se PEHLE call karo.
     void drawSky(Vec3 topColor, Vec3 horizonColor);
+ 
+ // dir = suraj/chand ki disha (unit). color me strength ghuli hui (fade ke liye).
+    void drawSun(const Mat4& viewProj, Vec3 camEye, Vec3 dir, Vec3 color,
+                 float size, float core, float glow);
 
 private:
     int generation_ = -1;

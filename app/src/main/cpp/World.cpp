@@ -295,9 +295,7 @@ void World::update(float dt) {
 
 void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
     Lighting l = lightingAt(hours_);
-
-    // Sky
-    sh.drawSky(l.top, l.horizon);
+    Mat4 vp = cam.viewProj(aspect);
 
     // Suraj ki disha: din me suraj, raat me chand (hamesha upar se roshni)
     float a = (hours_ - 6.0f) / 24.0f * 6.2831853f;
@@ -306,8 +304,25 @@ void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
     // Suraj/chand kshitij ke paas ho to roshni dheere ghat jaye (bina jhatke ke badle)
     float k = 0.15f + 0.85f * smoothstep(0.0f, 0.3f, std::fabs(d.y));
     Vec3 sunColor = l.sun * k;
-        lastAmbient_ = l.ambient;
+    lastAmbient_ = l.ambient;
     lastSun_ = sunColor;
+
+    // Sky
+    sh.drawSky(l.top, l.horizon);
+    
+    // Suraj: neeche aate hi bada aur laal-narangi, upar chhota aur safed-peela
+    float sunStr = smoothstep(-0.04f, 0.03f, d.y);
+    if (sunStr > 0.01f) {
+        float low = 1.0f - smoothstep(0.0f, 0.45f, std::max(0.0f, d.y));
+        Vec3 col = mix3(Vec3(1.0f, 0.97f, 0.85f), Vec3(1.0f, 0.45f, 0.20f), low);
+        sh.drawSun(vp, cam.eye(), d, col * sunStr, 34.0f * (1.0f + 0.5f * low), 0.22f,
+                   0.8f + 0.6f * low);
+    }
+    // Chand: raat me, suraj ke theek ulti taraf
+    float moonStr = smoothstep(-0.04f, 0.03f, -d.y);
+    if (moonStr > 0.01f) {
+        sh.drawSun(vp, cam.eye(), d * -1.0f, Vec3(0.80f, 0.88f, 1.0f) * moonStr, 24.0f, 0.20f, 0.35f);
+    }
 
     Shader& s = sh.world;
     s.use();
@@ -319,21 +334,19 @@ void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
     s.setFloat("uFogStart", fogStart);
     s.setFloat("uFogEnd", fogEnd);
 
-    Mat4 vp = cam.viewProj(aspect);
     Mat4 identity;
     s.setMat4("uMVP", vp);
     s.setMat4("uModel", identity);
 
     base_.draw(gen);
+
     ViewFrustum fr;
     fr.set(vp);
     Vec3 cp = cam.eye();
     for (Chunk& c : chunks_) {
-        // Dhundh ke paar ya camera ke peeche/side wale block draw hi nahi hote
         if (fr.visible(c.center, c.radius, cp, fogEnd)) c.mesh.draw(gen);
     }
 }
-
 
 // Shehar ke charon taraf zameen: andar ghaas + palm, sabse bahar ret ki patti
 void World::buildLand() {
