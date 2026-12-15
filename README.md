@@ -1,13 +1,13 @@
 # CDP
 Chhota Don Player 
 
-Native Android OpenGL ES 3.0 game (`com.vicephone.game`).
+Native Android OpenGL ES 3.0 game (`com.cdp.game`).
 
 ## Download APK
 
 Direct `.apk` download :
 
-- **[Download VicePhone.apk](https://github.com/SAURAV769/CDP/releases/download/latest/VicePhone.apk)**
+- **[Download CDP.apk](https://github.com/SAURAV769/CDP/releases/download/latest/CDP.apk)**
 - All builds: [Releases](https://github.com/SAURAV769/CDP/releases)
 
 

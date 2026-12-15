@@ -11,8 +11,8 @@ SRC="app/src/main/cpp"
 GLUE="$ANDROID_NDK/sources/android/native_app_glue"
 ANDROID_JAR="$PREFIX/share/java/android.jar"
 OUT="build"
-NAME="VicePhone"
-KS="$HOME/vicephone.keystore"
+NAME="CDP"
+KS="$HOME/cdp.keystore"
 
 [ -f "$SRC/main.cpp" ] || { echo "main.cpp nahi mila: $SRC"; exit 1; }
 
@@ -28,17 +28,17 @@ for f in "$SRC"/*.cpp; do
 done
 
 echo "[2/4] Link"
-$CXX $TARGET -shared -static-libstdc++ -Wl,-u,ANativeActivity_onCreate \
-  -o "$OUT/apk/lib/arm64-v8a/libvicephone.so" "$OUT"/obj/*.o \
+$CXX $TARGET -shared -static-libstdc++ -Wl,-u,ANativeActivity_onCreate -Wl,--threads=1 \
+  -o "$OUT/apk/lib/arm64-v8a/libcdp.so" "$OUT"/obj/*.o \
   -llog -landroid -lEGL -lGLESv3 -lm
 
 echo "[3/4] Package"
 cat > "$OUT/AndroidManifest.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.vicephone.game"
+    package="com.cdp.game"
     android:versionCode="1"
-    android:versionName="0.1">
+    android:versionName="2.1">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28"/>
     <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
     <application
@@ -50,7 +50,7 @@ cat > "$OUT/AndroidManifest.xml" <<'EOF'
             android:name="android.app.NativeActivity"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|keyboardHidden|screenSize|screenLayout">
-            <meta-data android:name="android.app.lib_name" android:value="vicephone"/>
+            <meta-data android:name="android.app.lib_name" android:value="cdp"/>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -60,7 +60,7 @@ cat > "$OUT/AndroidManifest.xml" <<'EOF'
 </manifest>
 EOF
 aapt package -f -M "$OUT/AndroidManifest.xml" -I "$ANDROID_JAR" -F "$OUT/unsigned.apk"
-(cd "$OUT/apk" && aapt add ../unsigned.apk lib/arm64-v8a/libvicephone.so)
+(cd "$OUT/apk" && aapt add ../unsigned.apk lib/arm64-v8a/libcdp.so)
 
 echo "[4/4] Sign"
 if command -v zipalign >/dev/null 2>&1; then
@@ -69,7 +69,7 @@ else
   cp "$OUT/unsigned.apk" "$OUT/aligned.apk"
 fi
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android -keypass android \
-  -alias vice -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=VicePhone"
+  -alias cdp -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=CDP"
 apksigner sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
   --out "$OUT/$NAME.apk" "$OUT/aligned.apk"
 

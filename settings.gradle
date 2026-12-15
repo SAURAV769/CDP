@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "VicePhone"
+rootProject.name = "CDP"
 include ':app'

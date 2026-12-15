@@ -274,7 +274,7 @@ static int32_t onInputEvent(android_app* app, AInputEvent* event) {
 }
 
 void android_main(android_app* app) {
-    LOGI("Vice Phone starting");
+    LOGI("CDP starting");
 
     Game game;
     game.app = app;
@@ -293,7 +293,7 @@ void android_main(android_app* app) {
 
             if (app->destroyRequested) {
                 game.renderer.shutdown();
-                LOGI("Vice Phone exiting");
+                LOGI("CDP exiting");
                 return;
             }
         }

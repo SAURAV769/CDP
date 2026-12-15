@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(vicephone LANGUAGES C CXX)
+project(cdp LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,9 +22,9 @@ set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_o
 
 file(GLOB GAME_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 
-add_library(vicephone SHARED ${GAME_SOURCES})
+add_library(cdp SHARED ${GAME_SOURCES})
 
-target_link_libraries(vicephone
+target_link_libraries(cdp
     native_app_glue
     EGL
     GLESv3

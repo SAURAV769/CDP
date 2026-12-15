@@ -3,12 +3,12 @@ plugins {
 }
 
 android {
-    namespace 'com.vicephone.game'
+    namespace 'com.cdp.game'
     compileSdk 34
     ndkVersion '26.1.10909125'
 
     defaultConfig {
-        applicationId "com.vicephone.game"
+        applicationId "com.cdp.game"
         minSdk 21
         targetSdk 34
         versionCode 1
