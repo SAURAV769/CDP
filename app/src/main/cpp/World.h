@@ -72,7 +72,8 @@ private:
     std::vector<Road> roads_;
     void buildRoads();
     float heightRaw(float x, float z) const;        // zameen + sadak + pad (sadak ki lift ke bina)
-            
+    float heightMesh(float x, float z) const;       // sirf zameen ki jaali ke liye (sadak ke neeche gaddha)
+                
 
     Mesh base_;                  // sadkein + samundar (hamesha draw)
     std::vector<Chunk> chunks_;  // har block alag

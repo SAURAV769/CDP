@@ -454,6 +454,21 @@ float World::heightRaw(float x, float z) const {
     return h;
 }
 
+// Zameen ki jaali ki unchai: sadak ke neeche halka gaddha, taaki ghaas kabhi sadak ke upar na dikhe
+float World::heightMesh(float x, float z) const {
+    float sink = 0.0f;
+    for (const Road& r : roads_) {
+        float t = r.alongX ? x : z;
+        float l = (r.alongX ? z : x) - r.c;
+        float tc = std::max(r.t0, std::min(r.t1, t));
+        float dt = t - tc;
+        float dist = std::sqrt(dt * dt + l * l);
+        float s = 0.5f * (1.0f - smoothstep(r.halfW + 2.0f, r.halfW + 14.0f, dist));
+        sink = std::max(sink, s);
+    }
+    return heightRaw(x, z) - sink;
+}
+
 // Chalne ki asli unchai (gaadi/player/camera isi se chalte hain): sadak par 0.15 upar
 float World::groundHeight(float x, float z) const {
     float h = heightRaw(x, z);
