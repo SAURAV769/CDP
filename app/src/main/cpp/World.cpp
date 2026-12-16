@@ -520,32 +520,46 @@ void World::addRoad(bool alongX, float c, float t0, float t1) {
     roads_.push_back(r);
 }
 
-// Bahar ki sadkon ka mesh: zameen ki unchai ke saath ghoomta hua asphalt + beech ki peeli lakeer
+
+// Bahar ki sadkon ka mesh. Tukde zameen ki jaali (12.5 m) ke barabar, taaki ghaas sadak ke upar na aaye.
 void World::buildRoads() {
+    const float G = 12.5f;                 // buildLand ke chaukor ka size (q = 75 / 6)
+
     for (const Road& r : roads_) {
         MeshBuilder b;
-        const float len = r.t1 - r.t0;
-        const int segs = std::max(1, (int)(len / 6.0f));
-        const float step = len / segs;
         const float hw = r.halfW;
+        const float len = r.t1 - r.t0;
 
         auto P = [&](float t, float l, float lift) {
             float x = r.alongX ? t : r.c + l;
             float z = r.alongX ? r.c + l : t;
             return Vec3(x, heightRaw(x, z) + lift, z);
         };
-        auto quad = [&](float ta, float tb, float l0, float l1, float lift, Vec3 col) {
-            Vec3 a0 = P(ta, l0, lift), a1 = P(ta, l1, lift);
-            Vec3 b1 = P(tb, l1, lift), b0 = P(tb, l0, lift);
+        auto lerpV = [](Vec3 a, Vec3 c, float f) { return a + (c - a) * f; };
+        auto emit = [&](Vec3 a0, Vec3 a1, Vec3 b1, Vec3 b0, Vec3 col) {
             if (r.alongX) b.addQuad(a1, b1, b0, a0, col);
             else          b.addQuad(b0, b1, a1, a0, col);
         };
 
-        for (int s = 0; s < segs; s++) {
-            float ta = r.t0 + s * step, tb = ta + step;
-            quad(ta, tb, -hw, hw, 0.15f, kAsphalt);
-            if (s % 2 == 0 && ta > r.t0 + 4.0f && tb < r.t1 - 4.0f)         // dashed beech ki lakeer
-                quad(ta + 0.5f, ta + 3.5f, -0.125f, 0.125f, 0.17f, kDash);
+        // Tukdon ke kinare: t0, phir 12.5 ke multiples, phir t1
+        std::vector<float> ts;
+        ts.push_back(r.t0);
+        for (float t = std::ceil((r.t0 + 0.01f) / G) * G; t < r.t1 - 0.01f; t += G) ts.push_back(t);
+        ts.push_back(r.t1);
+
+        for (size_t s = 0; s + 1 < ts.size(); s++) {
+            float ta = ts[s], tb = ts[s + 1];
+            Vec3 a0 = P(ta, -hw, 0.15f), a1 = P(ta, hw, 0.15f);
+            Vec3 b1 = P(tb, hw, 0.15f), b0 = P(tb, -hw, 0.15f);
+            emit(a0, a1, b1, b0, kAsphalt);
+
+            // Beech ki peeli lakeer: har tukde ke beech me, sadak ke upar 7 cm
+            if (tb - ta > 8.0f && ta > r.t0 + 4.0f && tb < r.t1 - 4.0f) {
+                Vec3 c0 = P(ta, -0.125f, 0.22f), c1 = P(ta, 0.125f, 0.22f);
+                Vec3 d1 = P(tb, 0.125f, 0.22f), d0 = P(tb, -0.125f, 0.22f);
+                emit(lerpV(c0, d0, 0.25f), lerpV(c1, d1, 0.25f),
+                     lerpV(c1, d1, 0.75f), lerpV(c0, d0, 0.75f), kDash);
+            }
         }
 
         Chunk c;
@@ -556,7 +570,6 @@ void World::buildRoads() {
         chunks_.push_back(std::move(c));
     }
 }
-
 
 
 
