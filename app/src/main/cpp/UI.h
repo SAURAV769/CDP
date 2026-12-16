@@ -23,7 +23,8 @@ class UI {
 public:
     // Sabse last me call karo (sab 3D draw hone ke baad)
     void draw(const Renderer& r, const Input& in, const Story& story, const Hud& hud);
-
+    bool showCoords = true;    // DEBUG: coordinates dikhao (hatana ho to false)
+    
 private:
     struct Col { float r, g, b, a; };
     struct P { float x, y; };

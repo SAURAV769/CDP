@@ -211,6 +211,7 @@ void NPCSystem::stepCar(Car& c, float dt) {
                 targetSpeed = std::min(targetSpeed, allowed);
             }
         }
+        
         if (c.plan != 0 && remaining < 22.0f) targetSpeed = std::min(targetSpeed, 6.5f);
         
         // Traffic light: laal/peele par stop-line (chaurahe ke beech se ~8.5 m pehle) par ruko
@@ -229,9 +230,30 @@ void NPCSystem::stepCar(Car& c, float dt) {
         if (remaining > 8.0f && remaining < 24.0f && mustYield(c))
             targetSpeed = std::min(targetSpeed, std::max(0.0f, (remaining - 8.0f) * 0.7f));
             
+        // Atki hui gaadi: thoda peeche lo
+        if (c.recover > 0.0f) {
+            c.recover -= dt;
+            targetSpeed = -3.0f;
+        }
+                    
         float k = (targetSpeed < c.speed) ? 4.0f : 1.5f;
         c.speed += (targetSpeed - c.speed) * (1.0f - std::exp(-k * dt));
         c.pos = c.pos + f * (c.speed * dt);
+        // Lane par wapas khichao (atke ya peeche hat'te waqt nahi, warna dubara tree me ghusegi)
+        float laneErr;
+        if (c.dir == 0 || c.dir == 2) laneErr = lc(c.tx) + (c.dir == 0 ? -kLane : kLane) - c.pos.x;
+        else                          laneErr = lc(c.tz) + (c.dir == 1 ? kLane : -kLane) - c.pos.z;
+        float laneK = (c.recover > 0.0f || c.stuck > 0.2f) ? 0.0f : 1.0f - std::exp(-2.0f * dt);
+        if (c.dir == 0 || c.dir == 2) c.pos.x += laneErr * laneK;
+        else                          c.pos.z += laneErr * laneK;
+
+        // Bahut der se lane se bahut door: seedha lane par bhej do
+        if (std::fabs(laneErr) > 4.0f) {
+            c.offLane += dt;
+            if (c.offLane > 3.0f) snapToLane(c);
+        } else {
+            c.offLane = 0.0f;
+        }        
 
         if (c.plan == 0) {
             if (remaining <= 0.0f) {               // seedha nikal gayi
@@ -274,7 +296,19 @@ void NPCSystem::stepCar(Car& c, float dt) {
                 }
             }
         }
-        if (hitWall) c.speed *= 0.6f;
+        if (hitWall) {
+            c.speed *= 0.6f;
+            c.stuck += dt;
+        } else {
+            c.stuck = std::max(0.0f, c.stuck - 2.0f * dt);
+            if (c.speed > 3.0f) c.tries = 0;
+        }
+        if (!c.turning && c.stuck > 0.8f && c.recover <= 0.0f) {
+            c.stuck = 0.0f;
+            c.tries++;
+            if (c.tries >= 3) snapToLane(c);        // 3 baar peeche hat'ke bhi na nikli
+            else c.recover = 1.6f;                  // peeche lo
+        }
     }
     
     c.steer += (targetSteer - c.steer) * (1.0f - std::exp(-8.0f * dt));
@@ -513,7 +547,7 @@ void NPCSystem::keepOut(Ped& p) {
         p.off.z += dz;
         p.pos.x += dx;
         p.pos.z += dz;
-        p.kvel = p.kvel * 0.3f;          // deewar se takraya, speed gir gayi
+        bounce(p, dx, dz);          // deewar se takraya, speed gir gayi
     }
 }
 
@@ -575,7 +609,56 @@ void NPCSystem::enforceBounds() {
             p.off.z += dz;
             p.pos.x += dx;
             p.pos.z += dz;
-            p.kvel = p.kvel * 0.3f;
+            bounce(p, dx, dz);
         }
     }
 }
+
+// Sabse paas ke block ke hisaab se sadak ki taraf ki disha (block ke centre se bahar ki taraf)
+static Vec3 roadDir(Vec3 p) {
+    const int Nb = World::kBlocks;
+    const float P = World::kPitch;
+    int i = (int)std::floor(p.x / P + (Nb - 1) * 0.5f + 0.5f);
+    int j = (int)std::floor(p.z / P + (Nb - 1) * 0.5f + 0.5f);
+    i = std::max(0, std::min(Nb - 1, i));
+    j = std::max(0, std::min(Nb - 1, j));
+    float dx = p.x - blockCenter(i);
+    float dz = p.z - blockCenter(j);
+    if (std::fabs(dx) > std::fabs(dz)) return Vec3(dx >= 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f);
+    return Vec3(0.0f, 0.0f, dz >= 0.0f ? 1.0f : -1.0f);
+}
+
+void NPCSystem::bounce(Ped& p, float dx, float dz) {
+    float len = std::sqrt(dx * dx + dz * dz);
+    if (len < 1e-5f) return;
+
+    if (p.knockT <= 0.0f) {                  // gira hua nahi: pehle jaisa, bas speed gir jaye
+        p.kvel = p.kvel * 0.3f;
+        return;
+    }
+
+    Vec3 n(dx / len, 0.0f, dz / len);        // deewar/tane se bahar ki disha
+    float vn = dot(p.kvel, n);
+    if (vn < 0.0f) p.kvel = p.kvel - n * (1.7f * vn);              // takra kar palat (uchhal)
+
+    Vec3 t(-n.z, 0.0f, n.x);                                        // tane ke bagal se nikalna
+    float side = (dot(p.kvel, t) >= 0.0f) ? 1.0f : -1.0f;
+    p.kvel = p.kvel + roadDir(p.pos) * 7.0f + t * (side * 2.5f);    // sadak ki taraf phenko
+
+    float sp = length(p.kvel);
+    if (sp > 11.0f) p.kvel = p.kvel * (11.0f / sp);
+}
+
+// Gaadi ko seedha apni lane par laa do (atke hone par aakhri upay)
+void NPCSystem::snapToLane(Car& c) {
+    if (c.dir == 0 || c.dir == 2) c.pos.x = lc(c.tx) + (c.dir == 0 ? -kLane : kLane);
+    else                          c.pos.z = lc(c.tz) + (c.dir == 1 ? kLane : -kLane);
+    c.yaw = c.dir * PI * 0.5f;
+    c.speed = 1.0f;
+    c.stuck = 0.0f;
+    c.recover = 0.0f;
+    c.offLane = 0.0f;
+    c.tries = 0;
+}
+
+

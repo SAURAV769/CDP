@@ -5,6 +5,8 @@
 #include "Camera.h"
 #include "Input.h"
 #include "Collision.h"
+#include <functional>
+
 
 class Player {
 public:
@@ -20,7 +22,8 @@ public:
     float yaw() const { return yaw_; }
     bool onGround() const { return onGround_; }
     bool sprinting() const { return sprinting_; }
-
+    std::function<float(float, float)> groundFn;   // (x, z) -> zameen ki unchai
+    
     // ---- Tuning ----
     float walkSpeed = 4.5f;       // meter/second
     float runSpeed = 8.0f;

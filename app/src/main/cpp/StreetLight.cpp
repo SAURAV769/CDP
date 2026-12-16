@@ -179,9 +179,9 @@ void StreetLights::apply(ShaderLib& sh, Vec3 focus, float night) {
         s.setVec3(names[j], p);
     }
 
-    s.setVec3("uLCol", Vec3(1.0f, 0.82f, 0.50f) * (2.4f * night));   // garam peeli roshni
+    s.setVec3("uLCol", Vec3(1.0f, 0.82f, 0.50f) * (intensity * night));   // garam peeli roshni
     s.setFloat("uLCount", (float)n);
-    s.setFloat("uLRange", 34.0f);
+    s.setFloat("uLRange", range);
     activeCount_ = n;
 }
 

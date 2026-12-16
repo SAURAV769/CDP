@@ -4,6 +4,7 @@
 #include "Shader.h"
 #include "Input.h"
 #include "Collision.h"
+#include <functional>
 
 class Vehicle {
 public:
@@ -37,6 +38,7 @@ public:
     float brake = 26.0f;
     float maxSteer = 0.55f;      // radians
     float wheelBase = 2.6f;
+    std::function<float(float, float)> groundFn;   // (x, z) -> zameen ki unchai    
 
 private:
     void buildMeshes(Vec3 color);
@@ -46,6 +48,7 @@ private:
     float speed_ = 0.0f;
     float steer_ = 0.0f;         // + = daayein
     float roll_ = 0.0f;          // pahiye ka ghumav
-
+    float pitch_ = 0.0f;         // dhalaan par jhukav (+ = naak upar)
+    
     Mesh body_, wheel_;
 };

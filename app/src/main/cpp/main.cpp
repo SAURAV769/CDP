@@ -60,11 +60,16 @@ struct Game {
     void ensureInit() {
         if (ready) return;
         world.init();
+        auto gfn = [this](float x, float z) { return world.groundHeight(x, z); };
+        player.groundFn = gfn;
+        camera.groundFn = gfn;
+        for (int i = 0; i < kCars; i++) cars[i].groundFn = gfn;        
         player.init(Vec3(0, 0, 0));                 // chaurahe ke beech
         player.worldHalfSize = world.halfSize() - 1.0f;
 
         const float PI = 3.14159265f;
-                cars[0].init(Vec3(-5.3f, 0, 10),    0.0f,        Vec3(0.90f, 0.15f, 0.25f));
+                
+        cars[0].init(Vec3(-5.3f, 0, 10),    0.0f,        Vec3(0.90f, 0.15f, 0.25f));
         cars[1].init(Vec3( 5.3f, 0, -14),   PI,          Vec3(0.10f, 0.75f, 0.80f));
         cars[2].init(Vec3(-53.3f, 0, 30),   0.0f,        Vec3(0.98f, 0.82f, 0.15f));
         cars[3].init(Vec3( 53.3f, 0, -40),  PI,          Vec3(0.95f, 0.45f, 0.70f));

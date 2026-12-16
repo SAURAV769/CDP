@@ -60,6 +60,10 @@ private:
         int plan = 0;              // 0 seedha, 1 left, 2 right
         bool turning = false;
         float turned = 0;
+        float stuck = 0.0f;        // kitni der se deewar/tree me atki hai
+        float recover = 0.0f;      // > 0 = peeche hat rahi hai
+        float offLane = 0.0f;      // kitni der se lane se bahut door hai
+        int tries = 0;             // peeche hatne ki koshishein        
     };
 
     void spawnCar(Car& c);
@@ -67,10 +71,12 @@ private:
     void stepCar(Car& c, float dt);
     bool mustYield(const Car& c) const;
     void finishTurn(Car& c);
+    void snapToLane(Car& c);    
     void pedPose(const Ped& p, Vec3& pos, Vec3& fwd) const;
     void checkHits(Vec3 vpos, Vec3 vfwd, float vspeed);
     void keepOut(Ped& p);      // imaarat/ped ko deewar se bahar rakho
-    
+    void bounce(Ped& p, float dx, float dz);   // tree/imaarat se takra kar sadak ki taraf uchhalna
+        
     float rnd01();
     int rndInt(int n);
 

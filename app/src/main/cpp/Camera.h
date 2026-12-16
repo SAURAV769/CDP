@@ -1,5 +1,6 @@
 #pragma once
 #include "Math.h"
+#include <functional>
 
 class Input;
 
@@ -36,6 +37,8 @@ public:
     float fovy = 1.05f;           // radians (~60 degree)
     float nearZ = 0.3f, farZ = 200.0f;
     bool  invertY = false;
+    std::function<float(float, float)> groundFn;   // camera zameen ke andar na ghuse
+    
 
 private:
     Vec3 target_, smooth_;

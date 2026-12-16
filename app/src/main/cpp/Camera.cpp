@@ -24,11 +24,12 @@ Vec3 Camera::focus() const {
 }
 
 Vec3 Camera::eye() const {
-        if (ovr_) return ovrFocus_;
+    if (ovr_) return ovrFocus_;
     float cp = std::cos(pitch_);
     Vec3 dir(std::sin(yaw_) * cp, std::sin(pitch_), std::cos(yaw_) * cp);
     Vec3 e = focus() + dir * distance;
-    if (e.y < minEyeHeight) e.y = minEyeHeight;
+    float minY = groundFn ? groundFn(e.x, e.z) + 0.6f : minEyeHeight;
+    if (e.y < minY) e.y = minY;
     return e;
 }
 

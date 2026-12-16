@@ -28,7 +28,18 @@ public:
 
     float halfSize() const { return kLandHalf; }
     float hours() const { return hours_; }          // 0..24
-        float nightFactor() const;                 // 0 = din, 1 = raat (batti jalne ke liye)
+    // Zameen ki unchai: city ke andar 0, bahar halki dhalaan
+    float groundHeight(float x, float z) const;
+    // Imaarat ke liye samtal jagah: flatR tak bilkul samtal, flatR se blendR tak dheere dhalaan
+    void addPad(float x, float z, float flatR, float blendR);
+    // Bahar ki sadak: alongX = true to X ki disha me (z = c), warna Z ki disha me (x = c)
+    void addRoad(bool alongX, float c, float t0, float t1);
+
+    // Jagahon ke naam (step 3 me imaarat yahin banegi)
+    static Vec3 gunStore2Pos() { return Vec3(-228.0f, 0.0f, 48.0f); }
+    static Vec3 homePos() { return Vec3(228.0f, 0.0f, 96.0f); }
+           
+    float nightFactor() const;                 // 0 = din, 1 = raat (batti jalne ke liye)
     Vec3 lastAmbient() const { return lastAmbient_; }
     Vec3 lastSunColor() const { return lastSun_; }
     
@@ -37,8 +48,10 @@ public:
     // ---- Tuning ----
     float dayLengthSec = 480.0f;   // poora din-raat itne real seconds me
     bool paused = false;
-    float fogStart = 50.0f;
-    float fogEnd = 170.0f;
+    
+    float drawDistance = 190.0f;   // isse door ke block draw hi nahi hote (FPS ke liye)
+    float fogStart = 150.0f;       // fog sirf aakhri hisse me, taaki kata hua hissa dikhe nahi
+    float fogEnd = 190.0f;
 
 private:
     struct Chunk {
@@ -49,12 +62,22 @@ private:
 
     void buildBase();
     void buildBlock(int i, int j);
-        void buildLand();
+    void buildLand();
+    float terrainBase(float x, float z) const;      // pads ke bina
+    bool insidePad(float x, float z, float margin) const;
+
+    struct Pad { float x, z, r0, r1, h; };
+    std::vector<Pad> pads_;
+    struct Road { bool alongX; float c, t0, t1, halfW; };
+    std::vector<Road> roads_;
+    void buildRoads();
+    float heightRaw(float x, float z) const;        // zameen + sadak + pad (sadak ki lift ke bina)
+            
 
     Mesh base_;                  // sadkein + samundar (hamesha draw)
     std::vector<Chunk> chunks_;  // har block alag
     Collision col_;
     float hours_ = 17.6f;        // sunset se shuru
     bool inited_ = false;
-        Vec3 lastAmbient_, lastSun_;
+    Vec3 lastAmbient_, lastSun_;
 };

@@ -1,6 +1,6 @@
 {
   "plugin": "org.smartide.plugin.cpp",
-  "run": "mkdir -p app && clang++ -w app/src/main/cpp/main.cpp -o app/main && ./app/main",
+  "run": "bash -c '[ -z \"$ANDROID_NDK\" ] && [ -f \"$HOME/.bashrc\" ] && source \"$HOME/.bashrc\"; bash ./build.sh'",
   "intelligence": {
     ".json": {
       "enabled": true,

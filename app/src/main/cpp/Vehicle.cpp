@@ -142,12 +142,22 @@ void Vehicle::update(float dt, const Input& in, bool driven, const Collision& co
         pos_.z = std::max(-lim, std::min(lim, pos_.z));
         speed_ *= 0.5f;
     }
-
+    // Zameen ki unchai aur dhalaan ke saath upar-neeche, aage-peeche jhukna
+    if (groundFn) {
+        Vec3 f = forward();
+        float hF = groundFn(pos_.x + f.x * 1.4f, pos_.z + f.z * 1.4f);
+        float hB = groundFn(pos_.x - f.x * 1.4f, pos_.z - f.z * 1.4f);
+        float k = 1.0f - std::exp(-12.0f * dt);
+        pos_.y += ((hF + hB) * 0.5f - pos_.y) * k;
+        pitch_ += (std::atan2(hF - hB, 2.8f) - pitch_) * k;
+    }
+    
     roll_ += speed_ * dt / 0.35f;
+    
 }
 
 void Vehicle::draw(ShaderLib& sh, const Mat4& vp, int gen) {
-    Mat4 base = Mat4::translate(pos_) * Mat4::rotateY(yaw_);
+        Mat4 base = Mat4::translate(pos_) * Mat4::rotateY(yaw_) * Mat4::rotateX(-pitch_);
 
     auto drawMesh = [&](Mesh& m, const Mat4& model) {
         sh.world.setMat4("uMVP", vp * model);

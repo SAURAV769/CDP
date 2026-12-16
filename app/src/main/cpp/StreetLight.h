@@ -12,7 +12,12 @@ public:
     void collideWith(const Vehicle& v);          // gaadi ne chhua to khamba gir jata hai
     bool pushOut(Vec3& p, float radius) const;   // paidal player khade khambe ke andar na jaye
     int activeCount() const { return activeCount_; }
+
+    // ---- Tuning ----
+    float intensity = 1.2f;    // roshni ki taqat (pehle 2.4 thi). Kam = halki
+    float range = 28.0f;       // kitni door tak roshni jaye (meter). Pehle 34 thi
     
+        
     // world.draw se PEHLE call karo: paas ke 6 jalte khambon ko shader me bhejta hai
     void apply(ShaderLib& shaders, Vec3 focus, float night);
 

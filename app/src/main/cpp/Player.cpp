@@ -78,14 +78,20 @@ void Player::update(float dt, const Input& in, const Camera& cam, const Collisio
     pos_.z += vel_.z * dt;
     pos_.y += vy_ * dt;
 
-    if (pos_.y <= 0.0f) {          // zameen y = 0 (World me asli height aayegi)
-        pos_.y = 0.0f;
+    
+    float gy = groundFn ? groundFn(pos_.x, pos_.z) : 0.0f;
+    if (pos_.y <= gy) {
+        pos_.y = gy;
         vy_ = 0.0f;
         onGround_ = true;
+    } else if (onGround_ && vy_ <= 0.0f && pos_.y - gy < 0.4f) {
+        pos_.y = gy;               // dhalaan utarte waqt zameen se chipke raho
+        vy_ = 0.0f;
     } else {
         onGround_ = false;
     }
-
+    
+    
     col.resolveCircle(pos_, radius, height);
 
     pos_.x = std::max(-worldHalfSize, std::min(worldHalfSize, pos_.x));

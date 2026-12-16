@@ -502,6 +502,22 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
         int sc = S_ * 2;
         textShadow((W_ - textW(s, sc)) * 0.5f, 0.30f * H_, s, sc, {1.0f, 0.85f, 0.25f, std::min(1.0f, story.bannerTime())});
     }
+    
+    // DEBUG: coordinates (bug ki jagah batane ke liye). Hatana ho to showCoords = false ya ye block delete.
+    if (showCoords) {
+        char cb[64];
+        std::snprintf(cb, sizeof(cb), "X %.1f  Z %.1f  Y %.1f", hud.pos.x, hud.pos.z, hud.pos.y);
+        bool inCity = std::fabs(hud.pos.x) < World::kHalf && std::fabs(hud.pos.z) < World::kHalf;
+        char zb[64];
+        std::snprintf(zb, sizeof(zb), "%s  %02d:%02d", inCity ? "CITY" : "OUTSIDE",
+                      (int)hud.hours % 24, (int)((hud.hours - std::floor(hud.hours)) * 60.0f));
+        int cs = std::max(1, S_ - 1);
+        float yb = H_ - 0.012f * H_ - 7.0f * cs;          // FPS wali line ka y
+        textShadow(0.012f * H_, yb - 22.0f * cs, cb, cs, {1.0f, 1.0f, 1.0f, 0.95f});
+        textShadow(0.012f * H_, yb - 11.0f * cs, zb, cs, {0.8f, 0.9f, 1.0f, 0.95f});
+    }    
+    
+    
         // FPS (neeche-left, chhota)
     {
         char fb[24];
