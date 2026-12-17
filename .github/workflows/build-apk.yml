@@ -41,7 +41,20 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "${{ runner.temp }}/release.keystore"
+            export ANDROID_KEYSTORE_PATH="${{ runner.temp }}/release.keystore"
+            echo "Using fixed release keystore from GitHub Secrets."
+          else
+            echo "ANDROID_KEYSTORE_BASE64 secret not set; falling back to debug keystore."
+          fi
+          echo "Building version 2.1.${GITHUB_RUN_NUMBER} (versionCode=${GITHUB_RUN_NUMBER})"
           gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk CDP.apk
 
@@ -56,6 +69,7 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
           name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'CDP Latest Build' }}
+          body: "Version: `2.1.${{ github.run_number }}` (`versionCode: ${{ github.run_number }}`) — Commit: `${{ github.sha }}`"
           files: CDP.apk
           prerelease: false
           make_latest: true
