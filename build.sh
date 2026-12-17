@@ -16,6 +16,15 @@ KS="$HOME/cdp.keystore"
 
 [ -f "$SRC/main.cpp" ] || { echo "main.cpp nahi mila: $SRC"; exit 1; }
 
+if command -v git >/dev/null 2>&1 && [ -n "$(git status --porcelain -- app/ 2>/dev/null)" ]; then
+  ./scripts/bump-version.sh
+fi
+VERSION_CODE=$(sed -n 's/^VERSION_CODE=//p' version.properties 2>/dev/null | tr -d '[:space:]')
+VERSION_NAME=$(sed -n 's/^VERSION_NAME=//p' version.properties 2>/dev/null | tr -d '[:space:]')
+VERSION_CODE=${VERSION_CODE:-1}
+VERSION_NAME=${VERSION_NAME:-2.1}
+echo "Version: $VERSION_NAME (code $VERSION_CODE)"
+
 rm -rf "$OUT"
 mkdir -p "$OUT/obj" "$OUT/apk/lib/arm64-v8a"
 
@@ -33,12 +42,12 @@ $CXX $TARGET -shared -static-libstdc++ -Wl,-u,ANativeActivity_onCreate -Wl,--thr
   -llog -landroid -lEGL -lGLESv3 -lm
 
 echo "[3/4] Package"
-cat > "$OUT/AndroidManifest.xml" <<'EOF'
+cat > "$OUT/AndroidManifest.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.cdp.game"
-    android:versionCode="1"
-    android:versionName="2.1">
+    android:versionCode="$VERSION_CODE"
+    android:versionName="$VERSION_NAME">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28"/>
     <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
     <application

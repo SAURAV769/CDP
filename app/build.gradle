@@ -2,11 +2,23 @@ plugins {
     id 'com.android.application'
 }
 
+def versionPropsFile = rootProject.file("version.properties")
+def versionProps = new Properties()
+if (versionPropsFile.exists()) {
+    versionPropsFile.withInputStream { versionProps.load(it) }
+}
+def fileVersionCode = versionProps.getProperty("VERSION_CODE")?.isInteger()
+    ? versionProps.getProperty("VERSION_CODE").toInteger()
+    : 1
+def fileVersionName = versionProps.getProperty("VERSION_NAME") ?: "2.1.${fileVersionCode}"
+
 def ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.isInteger()
     ? System.getenv("GITHUB_RUN_NUMBER").toInteger()
     : null
-def appVersionCode = ciRunNumber ?: 1
-def appVersionName = ciRunNumber ? "2.1.${ciRunNumber}" : "2.1-local"
+def appVersionCode = ciRunNumber ? Math.max(fileVersionCode, ciRunNumber) : fileVersionCode
+def appVersionName = (ciRunNumber && ciRunNumber > fileVersionCode)
+    ? "2.1.${ciRunNumber}"
+    : fileVersionName
 
 def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 def hasReleaseKeystore = releaseKeystorePath ? file(releaseKeystorePath).exists() : false
