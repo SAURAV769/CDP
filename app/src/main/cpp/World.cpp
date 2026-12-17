@@ -31,6 +31,11 @@ static void flat(MeshBuilder& b, float x0, float z0, float x1, float z1, float y
 }
 
 static const Vec3 kAsphalt(0.16f, 0.16f, 0.19f);
+// Khaas block: 0 = aam, 1 = Police Station
+static int specialBlock(int i, int j) {
+    if (i == 3 && j == 2) return 1;       // block (24, -24)
+    return 0;
+}
 static const Vec3 kSidewalk(0.56f, 0.55f, 0.60f);
 static const Vec3 kGrass(0.25f, 0.58f, 0.32f);
 static const Vec3 kPath(0.85f, 0.78f, 0.62f);
@@ -153,8 +158,8 @@ void World::init() {
             buildBlock(i, j);
          
     // Bahar ki sadkein aur samtal jagahein (buildLand se pehle banani zaroori hain)
-    addRoad(true, 48.0f, -228.0f, -150.0f);      // paschim: Gun Store 2
-    addRoad(true, 96.0f, 150.0f, 228.0f);        // purab: Player ka ghar
+    addRoad(true, 48.0f, -228.0f, -150.0f, -150.0f);     // paschim: Gun Store 2
+    addRoad(true, 96.0f, 150.0f, 228.0f, 150.0f);        // purab: Player ka ghar
     addPad(gunStore2Pos().x, gunStore2Pos().z, 24.0f, 40.0f);
     addPad(homePos().x, homePos().z, 26.0f, 44.0f);
 
@@ -170,7 +175,7 @@ void World::buildBase() {
     const float B2 = kBlock * 0.5f;
 
     // Samundar ... se // Bahar door tak zameen (pani baad me)
-        flat(b, -900, -900, 900, 900, -0.1f, kSand);
+        flat(b, -900, -900, 900, 900, -0.5f, kSand);
 
     // Sadkein: vertical patti poori lambai me
     for (int k = 0; k <= N; k++) {
@@ -211,7 +216,8 @@ void World::buildBlock(int i, int j) {
 
     MeshBuilder b;
     unsigned type = hash3(i, j, 7) % 8u;
-    bool park = (type == 6u);
+    int sp = specialBlock(i, j);
+    bool park = (type == 6u) && sp == 0;
     flat(b, cx - hb, cz - hb, cx + hb, cz + hb, 0.0f, park ? kGrass : kSidewalk);
 
     // Beech ke blocks ooche (downtown), kinare ke neeche
@@ -226,18 +232,9 @@ void World::buildBlock(int i, int j) {
         col_.addBox(base, w, h, d);
     };
 
-    if (park) {
-        // Rasta (cross) + andar ke palm trees
-        flat(b, cx - 1.5f, cz - 15.0f, cx + 1.5f, cz + 15.0f, 0.03f, kPath);
-        flat(b, cx - 15.0f, cz - 1.5f, cx + 15.0f, cz + 1.5f, 0.03f, kPath);
-        const float pos[8][2] = {
-            {-8, -8}, {8, -8}, {-8, 8}, {8, 8},
-            {-13, -13}, {13, -13}, {-13, 13}, {13, 13}
-        };
-        for (int n = 0; n < 8; n++) {
-            float h = 5.0f + rand01(i, j, 100 + n) * 2.5f;
-            addPalm(b, col_, cx + pos[n][0], cz + pos[n][1], h);
-        }
+        if (sp == 1) {
+        buildPoliceStation(b, col_, cx, cz, places_);
+    } else if (park) {
     } else {
         if (type <= 2u || type == 7u) {
             // 4 chhoti buildings
@@ -375,9 +372,8 @@ void World::buildLand() {
                 for (int c = 0; c < S; c++) {
                     float xa = x0 + a * q, xb = xa + q;
                     float za = z0 + c * q, zb = za + q;
-                    float h00 = groundHeight(xa, za), h10 = groundHeight(xb, za);
-                    float h11 = groundHeight(xb, zb), h01 = groundHeight(xa, zb);
-
+                    float h00 = heightMesh(xa, za), h10 = heightMesh(xb, za);
+                    float h11 = heightMesh(xb, zb), h01 = heightMesh(xa, zb);         
                     float mx = (xa + xb) * 0.5f, mz = (za + zb) * 0.5f;
                     bool sand = std::max(std::fabs(mx), std::fabs(mz)) > 268.0f;
                     float v = 0.90f + 0.20f * rand01(i * S + a, j * S + c, 300);   // halka rang farak
@@ -454,7 +450,7 @@ float World::heightRaw(float x, float z) const {
     return h;
 }
 
-// Zameen ki jaali ki unchai: sadak ke neeche halka gaddha, taaki ghaas kabhi sadak ke upar na dikhe
+// Zameen ki jaali ki unchai: sadak ke neeche halka gaddha (city ke paas khatam, wahan barabar)
 float World::heightMesh(float x, float z) const {
     float sink = 0.0f;
     for (const Road& r : roads_) {
@@ -463,13 +459,14 @@ float World::heightMesh(float x, float z) const {
         float tc = std::max(r.t0, std::min(r.t1, t));
         float dt = t - tc;
         float dist = std::sqrt(dt * dt + l * l);
-        float s = 0.5f * (1.0f - smoothstep(r.halfW + 2.0f, r.halfW + 14.0f, dist));
+        float tp = smoothstep(0.0f, 10.0f, std::fabs(t - r.joinT));
+        float s = 0.5f * tp * (1.0f - smoothstep(r.halfW + 2.0f, r.halfW + 14.0f, dist));
         sink = std::max(sink, s);
     }
     return heightRaw(x, z) - sink;
 }
 
-// Chalne ki asli unchai (gaadi/player/camera isi se chalte hain): sadak par 0.15 upar
+// Chalne ki asli unchai (gaadi/player/camera isi se chalte hain): sadak par 0.15 upar, city ke paas 0
 float World::groundHeight(float x, float z) const {
     float h = heightRaw(x, z);
     float lift = 0.0f;
@@ -479,7 +476,8 @@ float World::groundHeight(float x, float z) const {
         float tc = std::max(r.t0, std::min(r.t1, t));
         float dt = t - tc;
         float dist = std::sqrt(dt * dt + l * l);
-        float w = 1.0f - smoothstep(r.halfW - 0.4f, r.halfW, dist);
+        float tp = smoothstep(0.0f, 10.0f, std::fabs(t - r.joinT));
+        float w = tp * (1.0f - smoothstep(r.halfW - 0.4f, r.halfW, dist));
         lift = std::max(lift, w);
     }
     return h + 0.15f * lift;
@@ -510,16 +508,16 @@ bool World::insidePad(float x, float z, float margin) const {
     return false;
 }
 
-void World::addRoad(bool alongX, float c, float t0, float t1) {
+void World::addRoad(bool alongX, float c, float t0, float t1, float joinT) {
     Road r;
     r.alongX = alongX;
     r.c = c;
     r.t0 = std::min(t0, t1);
     r.t1 = std::max(t0, t1);
     r.halfW = kRoad * 0.5f;
+    r.joinT = joinT;
     roads_.push_back(r);
 }
-
 
 // Bahar ki sadkon ka mesh. Tukde zameen ki jaali (12.5 m) ke barabar, taaki ghaas sadak ke upar na aaye.
 void World::buildRoads() {
@@ -533,7 +531,8 @@ void World::buildRoads() {
         auto P = [&](float t, float l, float lift) {
             float x = r.alongX ? t : r.c + l;
             float z = r.alongX ? r.c + l : t;
-            return Vec3(x, heightRaw(x, z) + lift, z);
+            float tp = smoothstep(0.0f, 10.0f, std::fabs(t - r.joinT));   // city ke paas sadak zameen ke barabar
+            return Vec3(x, heightRaw(x, z) + lift * tp, z);
         };
         auto lerpV = [](Vec3 a, Vec3 c, float f) { return a + (c - a) * f; };
         auto emit = [&](Vec3 a0, Vec3 a1, Vec3 b1, Vec3 b0, Vec3 col) {
@@ -552,7 +551,17 @@ void World::buildRoads() {
             Vec3 a0 = P(ta, -hw, 0.15f), a1 = P(ta, hw, 0.15f);
             Vec3 b1 = P(tb, hw, 0.15f), b0 = P(tb, -hw, 0.15f);
             emit(a0, a1, b1, b0, kAsphalt);
-
+            
+            // Sadak ke dono kinaron ki deewar (neeche tak), taaki neeche ka rang na dikhe
+            const Vec3 skirt(0.14f, 0.14f, 0.17f);
+            for (int sd = -1; sd <= 1; sd += 2) {
+                float l = sd * hw;
+                Vec3 ua = P(ta, l, 0.15f), ub = P(tb, l, 0.15f);
+                Vec3 da = ua - Vec3(0.0f, 0.9f, 0.0f), db = ub - Vec3(0.0f, 0.9f, 0.0f);
+                b.addQuad(ua, ub, db, da, skirt);
+                b.addQuad(da, db, ub, ua, skirt);          // dono taraf se dikhe
+            }
+                        
             // Beech ki peeli lakeer: har tukde ke beech me, sadak ke upar 7 cm
             if (tb - ta > 8.0f && ta > r.t0 + 4.0f && tb < r.t1 - 4.0f) {
                 Vec3 c0 = P(ta, -0.125f, 0.22f), c1 = P(ta, 0.125f, 0.22f);

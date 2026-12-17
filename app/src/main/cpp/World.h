@@ -5,6 +5,7 @@
 #include "Shader.h"
 #include "Camera.h"
 #include "Collision.h"
+#include "Places.h"
 
 class World {
 public:
@@ -22,7 +23,7 @@ public:
     // Pehle shaders.ensure(...) true hona chahiye. Ye sky + shehar draw karta hai,
     // aur shaders.world ko lights ke saath use() me chhod deta hai (Player.draw ke liye).
     void draw(ShaderLib& shaders, const Camera& cam, float aspect, int contextGeneration);
-
+    const std::vector<Place>& places() const { return places_; }
     Collision& collision() { return col_; }
     const Collision& collision() const { return col_; }
 
@@ -33,7 +34,7 @@ public:
     // Imaarat ke liye samtal jagah: flatR tak bilkul samtal, flatR se blendR tak dheere dhalaan
     void addPad(float x, float z, float flatR, float blendR);
     // Bahar ki sadak: alongX = true to X ki disha me (z = c), warna Z ki disha me (x = c)
-    void addRoad(bool alongX, float c, float t0, float t1);
+    void addRoad(bool alongX, float c, float t0, float t1, float joinT);   // joinT = city se judne wala sira
 
     // Jagahon ke naam (step 3 me imaarat yahin banegi)
     static Vec3 gunStore2Pos() { return Vec3(-228.0f, 0.0f, 48.0f); }
@@ -68,7 +69,7 @@ private:
 
     struct Pad { float x, z, r0, r1, h; };
     std::vector<Pad> pads_;
-    struct Road { bool alongX; float c, t0, t1, halfW; };
+    struct Road { bool alongX; float c, t0, t1, halfW, joinT; };
     std::vector<Road> roads_;
     void buildRoads();
     float heightRaw(float x, float z) const;        // zameen + sadak + pad (sadak ki lift ke bina)
@@ -78,6 +79,7 @@ private:
     Mesh base_;                  // sadkein + samundar (hamesha draw)
     std::vector<Chunk> chunks_;  // har block alag
     Collision col_;
+    std::vector<Place> places_;    
     float hours_ = 17.6f;        // sunset se shuru
     bool inited_ = false;
     Vec3 lastAmbient_, lastSun_;

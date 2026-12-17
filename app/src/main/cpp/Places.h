@@ -1,0 +1,22 @@
+#pragma once
+#include <vector>
+#include "Math.h"
+#include "Mesh.h"
+#include "Collision.h"
+
+// Ek jagah (dukaan/imaarat): naam, darwaze ke paas ki jagah, aur andar jaane ka gola (step 4 me kaam aayega)
+struct Place {
+    const char* name;
+    Vec3 pos;
+    float radius;
+};
+
+// 3D board: text ko imaarat ki deewar par lagata hai.
+// facing = deewar kis taraf dekh rahi hai: 0 = +Z, 1 = +X, 2 = -Z, 3 = -X.
+// center = text ka beech, px = ek font-pixel ka size (meter).
+void addSignText(MeshBuilder& b, const char* text, Vec3 center, float px, int facing,
+                 Vec3 color, float depth = 0.12f);
+
+// Police Station: block (cx, cz) ke beech. Darwaza +Z ki taraf.
+void buildPoliceStation(MeshBuilder& b, Collision& col, float cx, float cz,
+                        std::vector<Place>& places);
