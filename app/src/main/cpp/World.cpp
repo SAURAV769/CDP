@@ -31,11 +31,17 @@ static void flat(MeshBuilder& b, float x0, float z0, float x1, float z1, float y
 }
 
 static const Vec3 kAsphalt(0.16f, 0.16f, 0.19f);
-// Khaas block: 0 = aam, 1 = Police Station
+
+
+// Khaas block: 0 = aam, 1 = Police Station, 2 = Hospital, 3 = Car Store
 static int specialBlock(int i, int j) {
     if (i == 3 && j == 2) return 1;       // block (24, -24)
+    if (i == 1 && j == 4) return 2;       // block (-72, 72)
+    if (i == 4 && j == 1) return 3;       // block (72, -72)
     return 0;
 }
+
+
 static const Vec3 kSidewalk(0.56f, 0.55f, 0.60f);
 static const Vec3 kGrass(0.25f, 0.58f, 0.32f);
 static const Vec3 kPath(0.85f, 0.78f, 0.62f);
@@ -232,10 +238,14 @@ void World::buildBlock(int i, int j) {
         col_.addBox(base, w, h, d);
     };
 
-        if (sp == 1) {
-        buildPoliceStation(b, col_, cx, cz, places_);
-    } else if (park) {
-    } else {
+            if (sp == 1) {
+                buildPoliceStation(b, col_, cx, cz, places_);
+            } else if (sp == 2) {
+                buildHospital(b, col_, cx, cz, places_);
+            }else if (sp == 3) {
+                buildCarStore(b, col_, cx, cz, places_);
+            }else if (park) {
+            }else {
         if (type <= 2u || type == 7u) {
             // 4 chhoti buildings
             bld(cx - 8.5f, cz - 8.5f, 13.0f, 13.0f, 0);

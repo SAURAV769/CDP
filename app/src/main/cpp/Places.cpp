@@ -136,3 +136,235 @@ void buildPoliceStation(MeshBuilder& b, Collision& col, float cx, float cz,
 
     places.push_back({"POLICE STATION", W(0, 0, 3.0f), 4.0f});
 }
+
+// ---------------------------------------------------------------------------
+// Hospital
+// ---------------------------------------------------------------------------
+
+static void addAmbulance(MeshBuilder& b, Collision& col, Vec3 p) {
+    const Vec3 white(0.95f, 0.95f, 0.97f);
+    const Vec3 red(0.85f, 0.10f, 0.12f);
+    const Vec3 glass(0.12f, 0.17f, 0.27f);
+    const Vec3 wheel(0.08f, 0.08f, 0.09f);
+
+    b.addBox(p + Vec3(0.0f, 1.15f, -0.8f), Vec3(2.0f, 1.7f, 3.0f), white);         // peeche ka dabba
+    b.addBox(p + Vec3(0.0f, 0.90f, 1.7f), Vec3(2.0f, 1.2f, 1.7f), white);          // cabin
+    b.addBox(p + Vec3(0.0f, 1.05f, 2.57f), Vec3(1.8f, 0.5f, 0.08f), glass);        // sheesha
+    b.addBox(p + Vec3(0.0f, 0.75f, 0.2f), Vec3(2.04f, 0.25f, 4.4f), red);          // laal patti
+    for (int s = -1; s <= 1; s += 2) {
+        b.addBox(p + Vec3(1.03f * s, 1.3f, -0.8f), Vec3(0.06f, 0.9f, 0.28f), red); // side ka cross
+        b.addBox(p + Vec3(1.03f * s, 1.3f, -0.8f), Vec3(0.06f, 0.28f, 0.9f), red);
+    }
+    b.addBox(p + Vec3(-0.35f, 1.62f, 1.7f), Vec3(0.55f, 0.15f, 0.3f), Vec3(0.95f, 0.10f, 0.10f));
+    b.addBox(p + Vec3(0.35f, 1.62f, 1.7f), Vec3(0.55f, 0.15f, 0.3f), Vec3(0.10f, 0.25f, 0.95f));
+    for (int sx = -1; sx <= 1; sx += 2)
+        for (int sz = -1; sz <= 1; sz += 2)
+            b.addBox(p + Vec3(1.0f * sx, 0.35f, 1.5f * sz), Vec3(0.28f, 0.70f, 0.70f), wheel);
+    col.addBox(Vec3(p.x, 0.0f, p.z), 2.1f, 2.0f, 4.9f);
+}
+
+void buildHospital(MeshBuilder& b, Collision& col, float cx, float cz,
+                   std::vector<Place>& places) {
+    const Vec3 white(0.94f, 0.95f, 0.97f);
+    const Vec3 teal(0.20f, 0.62f, 0.68f);
+    const Vec3 red(0.85f, 0.10f, 0.12f);
+    const Vec3 roof(0.25f, 0.26f, 0.30f);
+    const Vec3 glass(0.12f, 0.17f, 0.27f);
+    const Vec3 asphalt(0.20f, 0.20f, 0.23f);
+    const Vec3 metal(0.55f, 0.57f, 0.60f);
+    const Vec3 green(0.20f, 0.50f, 0.25f);
+    const Vec3 yellow(0.95f, 0.85f, 0.20f);
+    const Vec3 stone(0.70f, 0.70f, 0.74f);
+
+    // Ye imaarat 180 degree ghumi hui banti hai: local +Z (darwaza) = world -Z (uttar)
+    auto W = [&](float lx, float y, float lz) { return Vec3(cx - lx, y, cz - lz); };
+
+    // ---- Imaarat: 28 x 14, teen manzil (11.4 m). Aage ka muh lz = +1 par ----
+    b.addBox(W(0, 5.7f, -6), Vec3(28.0f, 11.4f, 14.0f), white);
+    b.addBox(W(0, 3.8f, -6), Vec3(28.3f, 0.3f, 14.3f), teal);
+    b.addBox(W(0, 7.6f, -6), Vec3(28.3f, 0.3f, 14.3f), teal);
+    b.addBox(W(0, 11.6f, -6), Vec3(28.6f, 0.4f, 14.6f), roof);
+    col.addBox(W(0, 0, -6), 28.0f, 11.4f, 14.0f);
+
+    // ---- Khidkiyan ----
+    const float wy[3] = {2.1f, 5.9f, 9.7f};
+    const float fxLow[6] = {-10.6f, -7.6f, -4.6f, 4.6f, 7.6f, 10.6f};
+    const float fxTop[4] = {-12.6f, -10.2f, 10.2f, 12.6f};         // beech me board hai
+    const float szs[3] = {-3.0f, -6.5f, -10.0f};
+    for (int r = 0; r < 3; r++) {
+        if (r < 2) {
+            for (int k = 0; k < 6; k++)
+                b.addBox(W(fxLow[k], wy[r], 1.03f), Vec3(1.8f, 1.6f, 0.06f), glass);
+        } else {
+            for (int k = 0; k < 4; k++)
+                b.addBox(W(fxTop[k], wy[r], 1.03f), Vec3(1.8f, 1.6f, 0.06f), glass);
+        }
+        for (int k = 0; k < 7; k++)
+            b.addBox(W(-10.5f + 3.5f * k, wy[r], -13.03f), Vec3(1.8f, 1.6f, 0.06f), glass);   // peeche
+        for (int k = 0; k < 3; k++) {
+            b.addBox(W(-14.03f, wy[r], szs[k]), Vec3(0.06f, 1.6f, 1.8f), glass);               // dono side
+            b.addBox(W(14.03f, wy[r], szs[k]), Vec3(0.06f, 1.6f, 1.8f), glass);
+        }
+    }
+
+    // ---- Darwaza, steps, chhajja (ambulance bay) ----
+    b.addBox(W(0, 1.6f, 1.01f), Vec3(4.5f, 3.2f, 0.05f), teal);                    // frame
+    b.addBox(W(0, 1.5f, 1.04f), Vec3(4.0f, 3.0f, 0.08f), glass);                   // double darwaza
+    b.addBox(W(0, 1.5f, 1.05f), Vec3(0.12f, 3.0f, 0.1f), teal);                    // beech ki patti
+    b.addBox(W(0, 0.12f, 2.0f), Vec3(6.0f, 0.24f, 2.0f), stone);                   // steps
+    b.addBox(W(0, 3.9f, 4.2f), Vec3(12.0f, 0.35f, 4.4f), teal);                    // chhajja
+    for (int s = -1; s <= 1; s += 2) {
+        b.addBox(W(5.5f * s, 1.95f, 6.0f), Vec3(0.3f, 3.9f, 0.3f), metal);
+        col.addBox(W(5.5f * s, 0, 6.0f), 0.4f, 3.9f, 0.4f);
+    }
+
+    // ---- Facade par laal cross + board "HOSPITAL" ----
+    b.addBox(W(0, 5.7f, 1.04f), Vec3(0.7f, 2.2f, 0.08f), red);
+    b.addBox(W(0, 5.7f, 1.04f), Vec3(2.2f, 0.7f, 0.08f), red);
+    addSignText(b, "HOSPITAL", W(0, 9.6f, 1.02f), 0.30f, 2, red);
+
+    // ---- Chhat: helipad (peela H), cross, AC ----
+    b.addBox(W(7, 11.9f, -6), Vec3(9.0f, 0.2f, 9.0f), Vec3(0.20f, 0.21f, 0.24f));
+    b.addBox(W(5.4f, 12.03f, -6), Vec3(0.7f, 0.05f, 4.5f), yellow);
+    b.addBox(W(8.6f, 12.03f, -6), Vec3(0.7f, 0.05f, 4.5f), yellow);
+    b.addBox(W(7.0f, 12.03f, -6), Vec3(3.4f, 0.05f, 0.7f), yellow);
+    b.addBox(W(-9, 14.0f, -6), Vec3(1.0f, 4.0f, 0.5f), red);                       // khada cross
+    b.addBox(W(-9, 14.8f, -6), Vec3(3.2f, 1.0f, 0.5f), red);
+    b.addBox(W(-4, 12.4f, -9), Vec3(3.0f, 1.2f, 2.0f), metal);
+    b.addBox(W(-12, 12.2f, -3), Vec3(2.0f, 0.8f, 1.6f), metal);
+
+    // ---- Saamne ambulance bay: asphalt ----
+    b.addQuad(W(-10, 0.04f, 15), W(10, 0.04f, 15), W(10, 0.04f, 3), W(-10, 0.04f, 3), asphalt);
+    b.addQuad(W(-0.15f, 0.06f, 15), W(0.15f, 0.06f, 15), W(0.15f, 0.06f, 7.5f), W(-0.15f, 0.06f, 7.5f), yellow);
+
+    // ---- 2 khadi ambulance ----
+    addAmbulance(b, col, W(-6.0f, 0, 9.5f) + Vec3(0, 0, 0));
+    addAmbulance(b, col, W(6.0f, 0, 9.5f));
+
+    // ---- Dono taraf hedge ----
+    for (int s = -1; s <= 1; s += 2) {
+        b.addBox(W(12.0f * s, 0.5f, 9.0f), Vec3(2.4f, 1.0f, 10.0f), green);
+        col.addBox(W(12.0f * s, 0, 9.0f), 2.4f, 1.0f, 10.0f);
+    }
+
+    places.push_back({"HOSPITAL", W(0, 0, 3.0f), 4.0f});
+}
+
+// ---------------------------------------------------------------------------
+// Car Store
+// ---------------------------------------------------------------------------
+
+// Ek bikri wali gaadi (naak +Z ki taraf). p = zameen par beech ka point (p.y = wahan ki unchai).
+static void addCarModel(MeshBuilder& b, Collision& col, Vec3 p, Vec3 color, bool withCol) {
+    const Vec3 glass(0.10f, 0.14f, 0.22f);
+    const Vec3 head(1.0f, 0.95f, 0.70f);
+    const Vec3 tail(0.90f, 0.10f, 0.10f);
+    const Vec3 bumper(0.18f, 0.18f, 0.20f);
+    const Vec3 wheel(0.08f, 0.08f, 0.09f);
+
+    b.addBox(p + Vec3(0.0f, 0.55f, 0.0f), Vec3(1.8f, 0.55f, 4.2f), color);
+    b.addBox(p + Vec3(0.0f, 1.07f, -0.25f), Vec3(1.5f, 0.50f, 2.1f), glass);
+    b.addBox(p + Vec3(0.0f, 1.36f, -0.25f), Vec3(1.55f, 0.08f, 2.0f), color);
+    b.addBox(p + Vec3(-0.6f, 0.65f, 2.11f), Vec3(0.42f, 0.20f, 0.05f), head);
+    b.addBox(p + Vec3(0.6f, 0.65f, 2.11f), Vec3(0.42f, 0.20f, 0.05f), head);
+    b.addBox(p + Vec3(-0.62f, 0.68f, -2.11f), Vec3(0.42f, 0.18f, 0.05f), tail);
+    b.addBox(p + Vec3(0.62f, 0.68f, -2.11f), Vec3(0.42f, 0.18f, 0.05f), tail);
+    b.addBox(p + Vec3(0.0f, 0.33f, 2.15f), Vec3(1.8f, 0.20f, 0.15f), bumper);
+    b.addBox(p + Vec3(0.0f, 0.33f, -2.15f), Vec3(1.8f, 0.20f, 0.15f), bumper);
+    for (int sx = -1; sx <= 1; sx += 2)
+        for (int sz = -1; sz <= 1; sz += 2)
+            b.addBox(p + Vec3(0.95f * sx, 0.35f, 1.3f * sz), Vec3(0.28f, 0.70f, 0.70f), wheel);
+    if (withCol) col.addBox(Vec3(p.x, p.y, p.z), 1.9f, 1.5f, 4.3f);
+}
+
+void buildCarStore(MeshBuilder& b, Collision& col, float cx, float cz,
+                   std::vector<Place>& places) {
+    const Vec3 white(0.90f, 0.91f, 0.94f);
+    const Vec3 wall(0.82f, 0.83f, 0.87f);
+    const Vec3 dark(0.12f, 0.12f, 0.15f);
+    const Vec3 orange(0.95f, 0.50f, 0.10f);
+    const Vec3 roof(0.25f, 0.26f, 0.30f);
+    const Vec3 glass(0.12f, 0.17f, 0.27f);
+    const Vec3 floorC(0.22f, 0.22f, 0.26f);
+    const Vec3 asphalt(0.20f, 0.20f, 0.23f);
+    const Vec3 lineC(0.92f, 0.92f, 0.92f);
+    const Vec3 metal(0.55f, 0.57f, 0.60f);
+
+    auto W = [&](float lx, float y, float lz) { return Vec3(cx + lx, y, cz + lz); };
+
+    // ---- Shoroom (khula saamne se): x -14 se 8, z -14 se -2 ----
+    b.addQuad(W(-14, 0.03f, -2), W(8, 0.03f, -2), W(8, 0.03f, -14), W(-14, 0.03f, -14), floorC);
+
+    b.addBox(W(-3, 2.65f, -14), Vec3(22.0f, 5.3f, 0.4f), wall);                  // peeche ki deewar
+    b.addBox(W(-3, 3.5f, -13.78f), Vec3(21.6f, 0.4f, 0.05f), orange);            // andar ki narangi patti
+    b.addBox(W(-14, 2.65f, -8), Vec3(0.4f, 5.3f, 12.0f), wall);                  // baayein ki deewar
+    col.addBox(W(-3, 0, -14), 22.0f, 5.3f, 0.4f);
+    col.addBox(W(-14, 0, -8), 0.4f, 5.3f, 12.0f);
+
+    b.addBox(W(-3, 5.5f, -7.0f), Vec3(23.0f, 0.4f, 15.0f), roof);                // chhat
+    b.addBox(W(-3, 4.5f, -2.0f), Vec3(22.4f, 1.6f, 0.5f), dark);                 // saamne ka beam
+    const float colX[5] = {-14.0f, -8.5f, -3.0f, 2.5f, 8.0f};
+    for (float x : colX) {
+        b.addBox(W(x, 1.85f, -2.0f), Vec3(0.5f, 3.7f, 0.5f), white);             // khambe
+        col.addBox(W(x, 0, -2.0f), 0.6f, 3.7f, 0.6f);
+    }
+    addSignText(b, "CAR STORE", W(-3, 4.5f, -1.76f), 0.20f, 0, orange);
+
+    // ---- Podium par 3 display gaadiyan (andar) ----
+    const Vec3 dispCol[3] = {Vec3(0.90f, 0.12f, 0.15f), Vec3(0.98f, 0.82f, 0.15f), Vec3(0.10f, 0.75f, 0.80f)};
+    const float dispX[3] = {-9.0f, -3.0f, 3.0f};
+    for (int i = 0; i < 3; i++) {
+        b.addBox(W(dispX[i], 0.1f, -8.0f), Vec3(4.4f, 0.2f, 7.0f), white);       // podium
+        addCarModel(b, col, W(dispX[i], 0.2f, -8.0f), dispCol[i], true);
+    }
+
+    // ---- Office block (daayein, 2 manzil) ----
+    b.addBox(W(11.25f, 3.5f, -8), Vec3(6.5f, 7.0f, 12.0f), white);
+    b.addBox(W(11.25f, 3.6f, -8), Vec3(6.7f, 0.4f, 12.2f), orange);
+    b.addBox(W(11.25f, 7.2f, -8), Vec3(6.9f, 0.4f, 12.4f), roof);
+    col.addBox(W(11.25f, 0, -8), 6.5f, 7.0f, 12.0f);
+    b.addBox(W(11.25f, 1.3f, -1.97f), Vec3(1.6f, 2.6f, 0.06f), glass);           // darwaza
+    b.addBox(W(9.3f, 2.0f, -1.97f), Vec3(1.8f, 1.6f, 0.06f), glass);
+    b.addBox(W(13.2f, 2.0f, -1.97f), Vec3(1.8f, 1.6f, 0.06f), glass);
+    b.addBox(W(9.6f, 5.4f, -1.97f), Vec3(1.8f, 1.6f, 0.06f), glass);
+    b.addBox(W(12.9f, 5.4f, -1.97f), Vec3(1.8f, 1.6f, 0.06f), glass);
+    for (int r = 0; r < 2; r++)
+        for (int k = 0; k < 3; k++)
+            b.addBox(W(14.53f, r == 0 ? 2.0f : 5.4f, -4.5f - 3.0f * k), Vec3(0.06f, 1.6f, 1.8f), glass);
+    b.addBox(W(10, 7.7f, -9), Vec3(2.2f, 0.9f, 1.6f), metal);                    // chhat ka AC
+
+    // ---- Saamne lot: asphalt + bikri ki 8 gaadiyan ----
+    b.addQuad(W(-14, 0.04f, 15), W(14.5f, 0.04f, 15), W(14.5f, 0.04f, -2), W(-14, 0.04f, -2), asphalt);
+    for (int row = 0; row < 2; row++) {
+        for (int k = 0; k < 4; k++) {
+            float x = -10.0f + 6.0f * k;
+            float z = row == 0 ? 3.5f : 11.0f;
+            // lakeeren
+            b.addQuad(W(x - 3.0f - 0.06f, 0.06f, z + 2.6f), W(x - 3.0f + 0.06f, 0.06f, z + 2.6f),
+                      W(x - 3.0f + 0.06f, 0.06f, z - 2.6f), W(x - 3.0f - 0.06f, 0.06f, z - 2.6f), lineC);
+        }
+    }
+    const Vec3 saleCol[8] = {
+        Vec3(0.92f, 0.92f, 0.95f), Vec3(0.55f, 0.35f, 0.90f), Vec3(0.95f, 0.45f, 0.70f), Vec3(0.25f, 0.65f, 0.35f),
+        Vec3(0.95f, 0.55f, 0.15f), Vec3(0.20f, 0.35f, 0.80f), Vec3(0.75f, 0.75f, 0.78f), Vec3(0.85f, 0.15f, 0.20f)
+    };
+    int n = 0;
+    for (int row = 0; row < 2; row++) {
+        for (int k = 0; k < 4; k++) {
+            float x = -10.0f + 6.0f * k;
+            float z = row == 0 ? 3.5f : 11.0f;
+            addCarModel(b, col, W(x, 0.0f, z), saleCol[n++], true);
+        }
+    }
+
+    // ---- Pylon sign "CARS" ----
+    b.addBox(W(12.5f, 4.5f, 13.5f), Vec3(0.5f, 9.0f, 0.5f), metal);
+    b.addBox(W(12.5f, 9.4f, 13.5f), Vec3(8.0f, 2.6f, 0.4f), dark);
+    addSignText(b, "CARS", W(12.5f, 9.4f, 13.71f), 0.28f, 0, orange);
+    col.addBox(W(12.5f, 0, 13.5f), 0.7f, 9.0f, 0.7f);
+
+    places.push_back({"CAR STORE", W(-3, 0, 1.0f), 6.0f});
+}
+
+
+

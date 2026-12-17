@@ -20,3 +20,16 @@ void addSignText(MeshBuilder& b, const char* text, Vec3 center, float px, int fa
 // Police Station: block (cx, cz) ke beech. Darwaza +Z ki taraf.
 void buildPoliceStation(MeshBuilder& b, Collision& col, float cx, float cz,
                         std::vector<Place>& places);
+                        
+                        
+                        
+// Hospital: block (cx, cz) ke beech. Darwaza -Z (uttar) ki taraf.
+void buildHospital(MeshBuilder& b, Collision& col, float cx, float cz,
+                   std::vector<Place>& places);
+                   
+// Car Store: block (cx, cz) ke beech. Shoroom +Z (dakshin) ki taraf khula hai.
+void buildCarStore(MeshBuilder& b, Collision& col, float cx, float cz,
+                   std::vector<Place>& places);    
+    
+    
+                                           
