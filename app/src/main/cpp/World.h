@@ -71,7 +71,7 @@ private:
     std::vector<Pad> pads_;
     struct Road { bool alongX; float c, t0, t1, halfW, joinT; };
     std::vector<Road> roads_;
-    void buildRoads();
+    void buildRoads();      void buildSites();                     // city ke bahar ki jagahein (pad par)
     float heightRaw(float x, float z) const;        // zameen + sadak + pad (sadak ki lift ke bina)
     float heightMesh(float x, float z) const;       // sirf zameen ki jaali ke liye (sadak ke neeche gaddha)
                 

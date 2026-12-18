@@ -547,8 +547,6 @@ void buildGunStore1(MeshBuilder& b, Collision& col, float cx, float cz,
     for (float lx : stallX)
         b.addQuad(W(lx - 0.06f, 0.06f, 11.0f), W(lx + 0.06f, 0.06f, 11.0f),
                   W(lx + 0.06f, 0.06f, 4.0f), W(lx - 0.06f, 0.06f, 4.0f), lineC);
-    addCarModel(b, col, W(-9.0f, 0.0f, 8.0f), Vec3(0.25f, 0.25f, 0.28f), true);
-    addCarModel(b, col, W(-3.5f, 0.0f, 8.0f), Vec3(0.70f, 0.15f, 0.15f), true);
 
     const float bolX[4] = {-12.0f, -10.0f, -3.0f, -1.0f};
     for (float x : bolX) {
@@ -562,5 +560,102 @@ void buildGunStore1(MeshBuilder& b, Collision& col, float cx, float cz,
 
     places.push_back({"GUN STORE", W(-6.5f, 0, 1.0f), 4.5f});
 }
+
+// ---------------------------------------------------------------------------
+// Gun Store 2: city ke bahar, lakdi ki purani dukaan (western style). Muh +X ki taraf.
+// ---------------------------------------------------------------------------
+
+void buildGunStore2(MeshBuilder& b, Collision& col, float px, float pz, float gy,
+                    std::vector<Place>& places) {
+    const Vec3 wood(0.45f, 0.30f, 0.18f);
+    const Vec3 wood2(0.35f, 0.23f, 0.13f);
+    const Vec3 darkWood(0.28f, 0.18f, 0.10f);
+    const Vec3 stone(0.50f, 0.50f, 0.52f);
+    const Vec3 roofc(0.30f, 0.22f, 0.16f);
+    const Vec3 glass(0.12f, 0.17f, 0.27f);
+    const Vec3 doorc(0.18f, 0.10f, 0.07f);
+    const Vec3 boardc(0.10f, 0.07f, 0.05f);
+    const Vec3 cream(0.95f, 0.88f, 0.65f);
+    const Vec3 dirt(0.52f, 0.42f, 0.28f);
+    const Vec3 barrel(0.40f, 0.26f, 0.14f);
+    const Vec3 crate(0.60f, 0.45f, 0.25f);
+    const Vec3 tank(0.50f, 0.36f, 0.22f);
+
+    // Local: lx = daayein, lz = aage (dukaan ka muh). World: +lz = +X (purab), +lx = -Z.
+    auto W = [&](float lx, float y, float lz) { return Vec3(px + lz, gy + y, pz - lx); };
+    auto B = [&](float lx, float y, float lz, float sx, float sy, float sz, Vec3 c) {
+        b.addBox(W(lx, y, lz), Vec3(sz, sy, sx), c);          // size ko world ke hisaab se palto
+    };
+    auto C = [&](float lx, float lz, float sx, float sy, float sz) {
+        col.addBox(W(lx, 0.0f, lz), sz, sy, sx);
+    };
+
+    // ---- Neev (ground ke neeche tak, taaki dhalaan par hawa me na dikhe) ----
+    B(0, -1.0f, -11.5f, 21.4f, 2.0f, 12.0f, stone);
+
+    // ---- Imaarat: x -10.2..10.2, z -17..-6. Saamne "false front" 6.8 m, baaki 4.6 m ----
+    B(0, 3.4f, -6.25f, 20.4f, 6.8f, 0.5f, wood);                 // saamne ki oonchi deewar
+    B(0, 2.3f, -16.8f, 20.8f, 4.6f, 0.4f, wood);                 // peeche
+    B(-10.2f, 2.3f, -11.5f, 0.4f, 4.6f, 11.0f, wood);            // baayein
+    B(10.2f, 2.3f, -11.5f, 0.4f, 4.6f, 11.0f, wood);             // daayein
+    B(0, 4.75f, -11.5f, 21.2f, 0.3f, 11.8f, roofc);              // chhat
+    C(0, -11.5f, 20.8f, 6.8f, 11.2f);
+
+    // Takhton ki lakeeren (saamne)
+    for (int k = 0; k < 10; k++) B(0, 0.6f + 0.62f * k, -5.97f, 20.4f, 0.05f, 0.05f, darkWood);
+
+    // Darwaza aur khidkiyan
+    B(0, 1.2f, -5.95f, 2.2f, 2.4f, 0.08f, doorc);
+    B(-6.0f, 1.8f, -5.95f, 3.0f, 1.6f, 0.08f, glass);
+    B(6.0f, 1.8f, -5.95f, 3.0f, 1.6f, 0.08f, glass);
+    B(-10.43f, 2.3f, -9.0f, 0.06f, 1.4f, 1.6f, glass);           // side ki khidkiyan
+    B(-10.43f, 2.3f, -13.5f, 0.06f, 1.4f, 1.6f, glass);
+    B(10.43f, 2.3f, -9.0f, 0.06f, 1.4f, 1.6f, glass);
+    B(10.43f, 2.3f, -13.5f, 0.06f, 1.4f, 1.6f, glass);
+
+    // Board: kaali patti par "GUN STORE"
+    B(0, 6.0f, -5.95f, 14.0f, 1.5f, 0.12f, boardc);
+    addSignText(b, "GUN STORE", W(0, 6.0f, -5.89f), 0.20f, 1, cream);
+
+    // ---- Porch (lakdi ka chabutra), khambe, railing, chhajja, steps ----
+    B(0, 0.15f, -4.0f, 21.0f, 0.3f, 4.0f, wood2);
+    const float postX[5] = {-9.0f, -4.5f, 0.0f, 4.5f, 9.0f};
+    for (float x : postX) {
+        B(x, 2.2f, -2.3f, 0.3f, 4.4f, 0.3f, wood2);
+        C(x, -2.3f, 0.4f, 4.4f, 0.4f);
+    }
+    B(0, 4.5f, -3.8f, 21.0f, 0.25f, 4.4f, roofc);
+    B(-6.0f, 0.9f, -2.2f, 8.0f, 0.12f, 0.12f, wood2);
+    B(6.0f, 0.9f, -2.2f, 8.0f, 0.12f, 0.12f, wood2);
+    B(0, 0.1f, -1.6f, 5.0f, 0.2f, 1.2f, wood2);                  // steps
+
+    // ---- Saamne mitti ka lot ----
+    b.addQuad(W(-14, 0.05f, 16), W(14, 0.05f, 16), W(14, 0.05f, -2), W(-14, 0.05f, -2), dirt);
+
+    // Hitching rail
+    B(-8.0f, 0.9f, 3.0f, 5.0f, 0.12f, 0.12f, wood2);
+    B(-10.4f, 0.6f, 3.0f, 0.2f, 1.2f, 0.2f, wood2);
+    B(-5.6f, 0.6f, 3.0f, 0.2f, 1.2f, 0.2f, wood2);
+
+    // Barrels aur crates
+    B(-8.5f, 0.55f, -0.6f, 0.9f, 1.1f, 0.9f, barrel);
+    B(-7.4f, 0.55f, -0.9f, 0.9f, 1.1f, 0.9f, barrel);
+    C(-8.5f, -0.6f, 1.0f, 1.1f, 1.0f);
+    C(-7.4f, -0.9f, 1.0f, 1.1f, 1.0f);
+    B(8.5f, 0.5f, -0.8f, 1.2f, 1.0f, 1.2f, crate);
+    B(8.5f, 1.5f, -0.8f, 1.0f, 1.0f, 1.0f, crate);
+    C(8.5f, -0.8f, 1.3f, 2.0f, 1.3f);
+
+    // ---- Paani ki tanki tower (daayein) ----
+    for (int sx = -1; sx <= 1; sx += 2)
+        for (int sz = -1; sz <= 1; sz += 2)
+            B(14.5f + 1.2f * sx, 3.0f, -12.0f + 1.2f * sz, 0.2f, 6.0f, 0.2f, wood2);
+    B(14.5f, 6.8f, -12.0f, 3.2f, 2.4f, 3.2f, tank);
+    B(14.5f, 8.2f, -12.0f, 3.6f, 0.3f, 3.6f, roofc);
+    C(14.5f, -12.0f, 3.0f, 6.0f, 3.0f);
+
+    places.push_back({"GUN STORE", W(0, 0, -1.0f), 4.5f});
+}
+
 
 

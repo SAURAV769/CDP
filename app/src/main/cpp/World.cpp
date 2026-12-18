@@ -173,7 +173,8 @@ void World::init() {
 
     buildLand();
     buildRoads();
-        
+    buildSites();
+            
 }
 
 void World::buildBase() {
@@ -594,6 +595,21 @@ void World::buildRoads() {
         c.radius = len * 0.5f + 15.0f;
         chunks_.push_back(std::move(c));
     }
+}
+
+// City ke bahar ki jagahein (samtal pad par). Abhi: Gun Store 2.
+void World::buildSites() {
+    Vec3 p = gunStore2Pos();
+    float gy = heightRaw(p.x, p.z);                    // pad ki samtal unchai
+
+    MeshBuilder b;
+    buildGunStore2(b, col_, p.x, p.z, gy, places_);
+
+    Chunk c;
+    c.mesh.set(b);
+    c.center = Vec3(p.x, gy + 5.0f, p.z);
+    c.radius = 40.0f;
+    chunks_.push_back(std::move(c));
 }
 
 
