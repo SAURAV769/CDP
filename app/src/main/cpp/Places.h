@@ -43,4 +43,12 @@ void buildGunStore1(MeshBuilder& b, Collision& col, float cx, float cz,
 // Dukaan ka muh +X (purab) ki taraf.
 void buildGunStore2(MeshBuilder& b, Collision& col, float px, float pz, float gy,
                     std::vector<Place>& places);
+                    
+// Player ka ghar: city ke bahar, samtal pad par. (px, pz) = pad ka beech, gy = wahan ki unchai.
+// Ghar ka muh -X (paschim) ki taraf, sadak ki taraf.
+void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float gy,
+                     std::vector<Place>& places);
+                     
+                                         
+                    
                                                                

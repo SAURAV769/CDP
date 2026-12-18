@@ -658,4 +658,100 @@ void buildGunStore2(MeshBuilder& b, Collision& col, float px, float pz, float gy
 }
 
 
+// ---------------------------------------------------------------------------
+// Player ka ghar: aadhunik villa. Muh -X (paschim) ki taraf.
+// ---------------------------------------------------------------------------
+
+void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float gy,
+                     std::vector<Place>& places) {
+    const Vec3 wall(0.93f, 0.90f, 0.84f);
+    const Vec3 white(0.95f, 0.95f, 0.96f);
+    const Vec3 woodC(0.50f, 0.33f, 0.18f);
+    const Vec3 roofC(0.28f, 0.29f, 0.33f);
+    const Vec3 glass(0.12f, 0.17f, 0.27f);
+    const Vec3 stone(0.50f, 0.50f, 0.52f);
+    const Vec3 metal(0.55f, 0.57f, 0.60f);
+    const Vec3 garageC(0.80f, 0.82f, 0.85f);
+    const Vec3 grooveC(0.55f, 0.57f, 0.60f);
+    const Vec3 lawn(0.30f, 0.62f, 0.30f);
+    const Vec3 concrete(0.65f, 0.65f, 0.68f);
+    const Vec3 pathC(0.75f, 0.72f, 0.66f);
+    const Vec3 hedge(0.18f, 0.45f, 0.22f);
+    const Vec3 trunk(0.40f, 0.27f, 0.15f);
+    const Vec3 leafA(0.20f, 0.55f, 0.28f);
+    const Vec3 leafB(0.16f, 0.48f, 0.26f);
+    const Vec3 solar(0.10f, 0.14f, 0.32f);
+    const Vec3 plate(0.10f, 0.10f, 0.12f);
+
+    // Local: lx = daayein (viewer ke), lz = aage (ghar ka muh). World: +lz = -X (paschim), +lx = +Z.
+    auto W = [&](float lx, float y, float lz) { return Vec3(px - lz, gy + y, pz + lx); };
+    auto B = [&](float lx, float y, float lz, float sx, float sy, float sz, Vec3 c) {
+        b.addBox(W(lx, y, lz), Vec3(sz, sy, sx), c);          // size ko world ke hisaab se palto
+    };
+    auto C = [&](float lx, float lz, float sx, float sy, float sz) {
+        col.addBox(W(lx, 0.0f, lz), sz, sy, sx);
+    };
+
+    // ---- Neev ----
+    B(0, -1.0f, -12.0f, 22.0f, 2.0f, 13.0f, stone);
+
+    // ---- Neeche ki manzil: lx -10..2, lz -18..-6, 3.4 m ----
+    B(-4, 1.7f, -12.0f, 12.0f, 3.4f, 12.0f, wall);
+    B(-4, 3.5f, -12.0f, 12.4f, 0.2f, 12.4f, roofC);                    // chhat ki patti
+    C(-4, -12.0f, 12.0f, 3.4f, 12.0f);
+
+    // ---- Upar ki manzil: lx -10..-1, lz -17..-8.5, 3.0 m (saamne se peeche hati hui) ----
+    B(-5.5f, 4.9f, -12.75f, 9.0f, 3.0f, 8.5f, white);
+    B(-5.5f, 6.5f, -12.75f, 9.4f, 0.25f, 8.9f, roofC);
+    B(-5.5f, 4.9f, -8.5f, 6.5f, 2.2f, 0.1f, woodC);                    // lakdi ki cladding patti
+    B(-7.5f, 4.9f, -8.46f, 3.2f, 2.2f, 0.06f, glass);                  // upar ki badi khidkiyan
+    B(-3.2f, 4.9f, -8.46f, 3.2f, 2.2f, 0.06f, glass);
+
+    // ---- Garage: lx 2..10, lz -18..-6, 3.0 m ----
+    B(6, 1.5f, -12.0f, 8.0f, 3.0f, 12.0f, white);
+    B(6, 3.1f, -12.0f, 8.4f, 0.25f, 12.4f, roofC);
+    C(6, -12.0f, 8.0f, 3.0f, 12.0f);
+    B(6, 1.3f, -5.95f, 5.6f, 2.6f, 0.08f, garageC);                    // roller darwaza
+    for (int k = 0; k < 5; k++)
+        B(6, 0.4f + 0.5f * k, -5.9f, 5.6f, 0.05f, 0.05f, grooveC);
+
+    // ---- Saamne: darwaza, shishe, chhajja, nameplate ----
+    B(-3, 1.2f, -5.95f, 1.6f, 2.4f, 0.08f, woodC);                     // darwaza
+    B(-7.2f, 1.7f, -5.95f, 2.8f, 2.6f, 0.08f, glass);                  // floor-to-ceiling shishe
+    B(0.2f, 1.7f, -5.95f, 2.8f, 2.6f, 0.08f, glass);
+    B(-3, 3.0f, -4.9f, 3.4f, 0.2f, 2.2f, roofC);                       // chhajja
+    addSignText(b, "HOME", W(-3, 3.6f, -5.98f), 0.10f, 3, plate);
+
+    // ---- Terrace railing (neeche ki chhat ke saamne) ----
+    B(-4, 4.25f, -6.1f, 12.2f, 0.1f, 0.1f, metal);
+    for (int k = 0; k < 7; k++) B(-10.0f + 2.0f * k, 3.9f, -6.1f, 0.1f, 0.8f, 0.1f, metal);
+
+    // ---- Chhat par solar panel ----
+    for (int k = 0; k < 3; k++)
+        B(-9.0f + 2.5f * k, 3.7f, -11.0f, 2.0f, 0.08f, 1.2f, solar);
+
+    // ---- Lawn, driveway, raasta ----
+    b.addQuad(W(-13, 0.05f, 14), W(13, 0.05f, 14), W(13, 0.05f, -6), W(-13, 0.05f, -6), lawn);
+    b.addQuad(W(3, 0.07f, 1.5f), W(9, 0.07f, 1.5f), W(9, 0.07f, -6), W(3, 0.07f, -6), concrete);
+    b.addQuad(W(-3.9f, 0.07f, 0.0f), W(-2.1f, 0.07f, 0.0f), W(-2.1f, 0.07f, -6), W(-3.9f, 0.07f, -6), pathC);
+
+    // ---- Hedge (dono taraf) ----
+    B(-12.5f, 0.5f, 2.0f, 1.0f, 1.0f, 16.0f, hedge);
+    B(12.5f, 0.5f, 2.0f, 1.0f, 1.0f, 16.0f, hedge);
+    C(-12.5f, 2.0f, 1.0f, 1.0f, 16.0f);
+    C(12.5f, 2.0f, 1.0f, 1.0f, 16.0f);
+
+    // ---- 2 ped ----
+    auto tree = [&](float lx, float lz) {
+        B(lx, 1.4f, lz, 0.5f, 2.8f, 0.5f, trunk);
+        B(lx, 3.6f, lz, 2.6f, 2.2f, 2.6f, leafA);
+        B(lx, 4.9f, lz, 1.8f, 1.4f, 1.8f, leafB);
+        C(lx, lz, 0.6f, 2.8f, 0.6f);
+    };
+    tree(-10.0f, 8.0f);
+    tree(10.5f, 9.0f);
+
+}
+
+
 

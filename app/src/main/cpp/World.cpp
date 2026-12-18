@@ -597,21 +597,28 @@ void World::buildRoads() {
     }
 }
 
-// City ke bahar ki jagahein (samtal pad par). Abhi: Gun Store 2.
+// City ke bahar ki jagahein (samtal pad par): Gun Store 2 aur Player ka ghar.
 void World::buildSites() {
-    Vec3 p = gunStore2Pos();
-    float gy = heightRaw(p.x, p.z);                    // pad ki samtal unchai
-
-    MeshBuilder b;
-    buildGunStore2(b, col_, p.x, p.z, gy, places_);
-
-    Chunk c;
-    c.mesh.set(b);
-    c.center = Vec3(p.x, gy + 5.0f, p.z);
-    c.radius = 40.0f;
-    chunks_.push_back(std::move(c));
+    {
+        Vec3 p = gunStore2Pos();
+        float gy = heightRaw(p.x, p.z);                // pad ki samtal unchai
+        MeshBuilder b;
+        buildGunStore2(b, col_, p.x, p.z, gy, places_);
+        Chunk c;
+        c.mesh.set(b);
+        c.center = Vec3(p.x, gy + 5.0f, p.z);
+        c.radius = 40.0f;
+        chunks_.push_back(std::move(c));
+    }
+    {
+        Vec3 p = homePos();
+        float gy = heightRaw(p.x, p.z);
+        MeshBuilder b;
+        buildPlayerHome(b, col_, p.x, p.z, gy, places_);
+        Chunk c;
+        c.mesh.set(b);
+        c.center = Vec3(p.x, gy + 5.0f, p.z);
+        c.radius = 40.0f;
+        chunks_.push_back(std::move(c));
+    }
 }
-
-
-
-
