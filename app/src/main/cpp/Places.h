@@ -31,5 +31,12 @@ void buildHospital(MeshBuilder& b, Collision& col, float cx, float cz,
 void buildCarStore(MeshBuilder& b, Collision& col, float cx, float cz,
                    std::vector<Place>& places);    
     
-    
+// Health & Supply Store: block (cx, cz) ke beech. Dukaan ka muh +Z (dakshin) ki taraf.
+void buildHealthSupply(MeshBuilder& b, Collision& col, float cx, float cz,
+                       std::vector<Place>& places);
+                       
+// Gun Store 1: block (cx, cz) ke beech. Dukaan ka muh -Z (uttar) ki taraf.
+void buildGunStore1(MeshBuilder& b, Collision& col, float cx, float cz,
+                    std::vector<Place>& places);
+                                               
                                            

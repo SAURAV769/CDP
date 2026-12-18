@@ -366,5 +366,201 @@ void buildCarStore(MeshBuilder& b, Collision& col, float cx, float cz,
     places.push_back({"CAR STORE", W(-3, 0, 1.0f), 6.0f});
 }
 
+// ---------------------------------------------------------------------------
+// Health & Supply Store
+// ---------------------------------------------------------------------------
+
+// Delivery van (naak +Z). p = zameen par beech ka point.
+static void addDeliveryVan(MeshBuilder& b, Collision& col, Vec3 p) {
+    const Vec3 white(0.94f, 0.95f, 0.96f);
+    const Vec3 green(0.15f, 0.62f, 0.36f);
+    const Vec3 glass(0.10f, 0.14f, 0.22f);
+    const Vec3 wheel(0.08f, 0.08f, 0.09f);
+
+    b.addBox(p + Vec3(0.0f, 1.7f, -0.7f), Vec3(2.3f, 2.4f, 4.4f), white);          // cargo dabba
+    b.addBox(p + Vec3(0.0f, 1.0f, -0.7f), Vec3(2.34f, 0.35f, 4.4f), green);        // hari patti
+    b.addBox(p + Vec3(0.0f, 1.2f, 2.1f), Vec3(2.2f, 1.6f, 1.8f), white);           // cabin
+    b.addBox(p + Vec3(0.0f, 1.55f, 3.02f), Vec3(1.8f, 0.6f, 0.06f), glass);        // sheesha
+    for (int s = -1; s <= 1; s += 2) {
+        b.addBox(p + Vec3(1.16f * s, 1.9f, -0.7f), Vec3(0.04f, 0.9f, 0.3f), green);   // side ka cross
+        b.addBox(p + Vec3(1.16f * s, 1.9f, -0.7f), Vec3(0.04f, 0.3f, 0.9f), green);
+    }
+    for (int sx = -1; sx <= 1; sx += 2) {
+        b.addBox(p + Vec3(1.1f * sx, 0.4f, -1.8f), Vec3(0.30f, 0.80f, 0.80f), wheel);
+        b.addBox(p + Vec3(1.1f * sx, 0.4f, 2.0f), Vec3(0.30f, 0.80f, 0.80f), wheel);
+    }
+    col.addBox(Vec3(p.x, p.y, p.z + 0.05f), 2.4f, 3.0f, 6.0f);
+}
+
+void buildHealthSupply(MeshBuilder& b, Collision& col, float cx, float cz,
+                       std::vector<Place>& places) {
+    const Vec3 white(0.93f, 0.95f, 0.94f);
+    const Vec3 green(0.15f, 0.62f, 0.36f);
+    const Vec3 dkGreen(0.10f, 0.45f, 0.25f);
+    const Vec3 whGray(0.60f, 0.66f, 0.62f);
+    const Vec3 roof(0.25f, 0.26f, 0.30f);
+    const Vec3 glass(0.12f, 0.17f, 0.27f);
+    const Vec3 asphalt(0.20f, 0.20f, 0.23f);
+    const Vec3 lineC(0.92f, 0.92f, 0.92f);
+    const Vec3 metal(0.55f, 0.57f, 0.60f);
+    const Vec3 crate(0.65f, 0.50f, 0.30f);
+
+    auto W = [&](float lx, float y, float lz) { return Vec3(cx + lx, y, cz + lz); };
+
+    // ---- Dukaan: x -14 se 6, z -14 se -2, ek manzil (5 m) ----
+    b.addBox(W(-4, 2.5f, -8), Vec3(20.0f, 5.0f, 12.0f), white);
+    b.addBox(W(-4, 0.2f, -8), Vec3(20.2f, 0.4f, 12.2f), dkGreen);                  // neeche ki patti
+    b.addBox(W(-4, 5.2f, -8), Vec3(21.0f, 0.4f, 13.0f), roof);
+    col.addBox(W(-4, 0, -8), 20.0f, 5.0f, 12.0f);
+
+    // saamne: shishe aur darwaza
+    const float winX[4] = {-11.2f, -7.6f, 0.0f, 3.6f};
+    for (float x : winX) b.addBox(W(x, 1.7f, -1.97f), Vec3(2.8f, 2.2f, 0.06f), glass);
+    b.addBox(W(-4, 1.3f, -1.97f), Vec3(2.6f, 2.6f, 0.06f), glass);                 // darwaza
+    b.addBox(W(-4, 1.3f, -1.95f), Vec3(0.08f, 2.6f, 0.06f), white);                // beech ki patti
+
+    // chhajja: hari-safed dhaariyan
+    for (int k = 0; k < 5; k++) {
+        Vec3 c = (k % 2 == 0) ? green : white;
+        b.addBox(W(-12.0f + 4.0f * k, 3.4f, -1.0f), Vec3(4.0f, 0.2f, 2.0f), c);
+    }
+
+    // board
+    addSignText(b, "HEALTH & SUPPLY", W(-4, 4.3f, -2.0f), 0.19f, 0, dkGreen);
+
+    // baayein ki deewar par khidkiyan
+    for (int k = 0; k < 3; k++)
+        b.addBox(W(-14.03f, 2.2f, -4.5f - 3.5f * k), Vec3(0.06f, 1.6f, 2.0f), glass);
+
+    // chhat: hara cross, AC
+    b.addBox(W(-12, 6.2f, -8), Vec3(0.3f, 2.0f, 0.3f), metal);
+    b.addBox(W(-12, 8.6f, -7.8f), Vec3(1.0f, 3.2f, 0.4f), Vec3(0.10f, 0.78f, 0.35f));
+    b.addBox(W(-12, 8.6f, -7.8f), Vec3(3.2f, 1.0f, 0.4f), Vec3(0.10f, 0.78f, 0.35f));
+    b.addBox(W(-2, 5.8f, -10), Vec3(3.0f, 1.0f, 2.0f), metal);
+    b.addBox(W(2, 5.6f, -6), Vec3(2.0f, 0.7f, 1.6f), metal);
+
+    // ---- Godown: x 6 se 14.5, z -14 se -2, 6.5 m ----
+    b.addBox(W(10.25f, 3.25f, -8), Vec3(8.5f, 6.5f, 12.0f), whGray);
+    b.addBox(W(10.25f, 6.7f, -8), Vec3(9.0f, 0.4f, 12.4f), roof);
+    col.addBox(W(10.25f, 0, -8), 8.5f, 6.5f, 12.0f);
+    b.addBox(W(10.25f, 1.7f, -1.97f), Vec3(5.0f, 3.4f, 0.08f), Vec3(0.55f, 0.60f, 0.58f));   // roller shutter
+    for (int k = 0; k < 6; k++)
+        b.addBox(W(10.25f, 0.6f + 0.55f * k, -1.9f), Vec3(5.0f, 0.06f, 0.06f), Vec3(0.40f, 0.44f, 0.42f));
+    b.addBox(W(10.25f, 0.1f, -1.0f), Vec3(6.0f, 0.2f, 2.0f), Vec3(0.55f, 0.55f, 0.58f));     // loading dock
+    b.addBox(W(10.25f, 5.4f, -1.94f), Vec3(4.0f, 0.5f, 0.06f), green);                       // hari patti
+
+    // ---- Saamne lot: asphalt ----
+    b.addQuad(W(-14, 0.04f, 15), W(14.5f, 0.04f, 15), W(14.5f, 0.04f, 2), W(-14, 0.04f, 2), asphalt);
+
+    // 2 aam gaadiyan aur unki lakeeren
+    for (int k = 0; k < 3; k++) {
+        float lx = -12.0f + 6.0f * k;
+        b.addQuad(W(lx - 0.06f, 0.06f, 9.0f), W(lx + 0.06f, 0.06f, 9.0f),
+                  W(lx + 0.06f, 0.06f, 3.8f), W(lx - 0.06f, 0.06f, 3.8f), lineC);
+    }
+    addCarModel(b, col, W(-9.0f, 0.0f, 6.5f), Vec3(0.85f, 0.85f, 0.90f), true);
+    addCarModel(b, col, W(-3.0f, 0.0f, 6.5f), Vec3(0.30f, 0.40f, 0.80f), true);
+
+    // delivery van aur crates godown ke saamne
+    addDeliveryVan(b, col, W(10.25f, 0.0f, 9.0f));
+    b.addBox(W(13.0f, 0.5f, 3.0f), Vec3(1.2f, 1.0f, 1.2f), crate);
+    b.addBox(W(13.0f, 1.5f, 3.0f), Vec3(1.0f, 1.0f, 1.0f), crate);
+    b.addBox(W(11.4f, 0.5f, 3.1f), Vec3(1.2f, 1.0f, 1.2f), crate);
+    col.addBox(W(13.0f, 0, 3.0f), 1.3f, 2.0f, 1.3f);
+    col.addBox(W(11.4f, 0, 3.1f), 1.3f, 1.0f, 1.3f);
+
+    places.push_back({"HEALTH & SUPPLY", W(-4, 0, 1.5f), 4.5f});
+}
+
+
+// ---------------------------------------------------------------------------
+// Gun Store 1 (sirf bahar ka dhancha)
+// ---------------------------------------------------------------------------
+
+void buildGunStore1(MeshBuilder& b, Collision& col, float cx, float cz,
+                    std::vector<Place>& places) {
+    const Vec3 brick(0.45f, 0.18f, 0.15f);
+    const Vec3 trim(0.12f, 0.10f, 0.10f);
+    const Vec3 concrete(0.62f, 0.62f, 0.64f);
+    const Vec3 roof(0.25f, 0.26f, 0.30f);
+    const Vec3 glass(0.12f, 0.17f, 0.27f);
+    const Vec3 steel(0.10f, 0.10f, 0.12f);
+    const Vec3 asphalt(0.20f, 0.20f, 0.23f);
+    const Vec3 lineC(0.92f, 0.92f, 0.92f);
+    const Vec3 metal(0.55f, 0.57f, 0.60f);
+    const Vec3 yellow(0.95f, 0.80f, 0.15f);
+    const Vec3 red(0.85f, 0.12f, 0.12f);
+    const Vec3 white(0.93f, 0.93f, 0.95f);
+    const Vec3 dumpster(0.20f, 0.45f, 0.30f);
+    const Vec3 signC(1.0f, 0.75f, 0.20f);
+
+    // 180 degree ghumi hui imaarat: local +Z (darwaza) = world -Z (uttar)
+    auto W = [&](float lx, float y, float lz) { return Vec3(cx - lx, y, cz - lz); };
+
+    // ---- Dukaan: x -13 se 5, z -14 se -2, 5.2 m ----
+    b.addBox(W(-4, 2.6f, -8), Vec3(18.0f, 5.2f, 12.0f), brick);
+    b.addBox(W(-4, 0.2f, -8), Vec3(18.2f, 0.4f, 12.2f), trim);
+    b.addBox(W(-4, 5.25f, -8), Vec3(18.4f, 0.3f, 12.4f), trim);
+    b.addBox(W(-4, 5.5f, -8), Vec3(19.0f, 0.4f, 13.0f), roof);
+    col.addBox(W(-4, 0, -8), 18.0f, 5.2f, 12.0f);
+
+    // ---- Annex (range): x 5 se 14.5, z -14 se -2, 4.2 m ----
+    b.addBox(W(9.75f, 2.1f, -8), Vec3(9.5f, 4.2f, 12.0f), concrete);
+    b.addBox(W(9.75f, 4.4f, -8), Vec3(10.0f, 0.4f, 12.4f), roof);
+    col.addBox(W(9.75f, 0, -8), 9.5f, 4.2f, 12.0f);
+
+    // Nishane ke chhalle (annex ki saamne ki deewar par)
+    const float ringSize[5] = {3.2f, 2.5f, 1.8f, 1.1f, 0.5f};
+    const Vec3 ringCol[5] = {red, white, red, white, red};
+    for (int i = 0; i < 5; i++)
+        b.addBox(W(9.75f, 2.4f, -1.97f + 0.015f * i), Vec3(ringSize[i], ringSize[i], 0.03f), ringCol[i]);
+
+    // ---- Dukaan ka saamna: darwaza, salaakhedaar khidkiyan ----
+    b.addBox(W(-6.5f, 1.2f, -1.97f), Vec3(2.0f, 2.4f, 0.06f), steel);              // lohe ka darwaza
+    const float winX[3] = {-11.0f, -2.0f, 2.6f};
+    for (float x : winX) {
+        b.addBox(W(x, 2.2f, -1.97f), Vec3(3.0f, 1.8f, 0.06f), glass);
+        for (int k = 0; k < 6; k++)
+            b.addBox(W(x - 1.25f + 0.5f * k, 2.2f, -1.88f), Vec3(0.08f, 1.9f, 0.08f), steel);   // salaakhein
+    }
+
+    // Chhajja
+    b.addBox(W(-4, 3.2f, -1.1f), Vec3(18.0f, 0.25f, 1.8f), trim);
+    for (int s = 0; s < 2; s++) {
+        float px = (s == 0) ? -12.5f : 4.5f;
+        b.addBox(W(px, 1.6f, -0.3f), Vec3(0.15f, 3.2f, 0.15f), metal);
+        col.addBox(W(px, 0, -0.3f), 0.3f, 3.2f, 0.3f);
+    }
+
+    // Board: kaali patti par peela "GUN STORE"
+    b.addBox(W(-4, 4.4f, -1.95f), Vec3(17.6f, 1.6f, 0.1f), Vec3(0.08f, 0.06f, 0.06f));
+    addSignText(b, "GUN STORE", W(-4, 4.4f, -1.9f), 0.20f, 2, signC);
+
+    // Chhat par AC, antenna
+    b.addBox(W(-8, 6.1f, -9), Vec3(3.0f, 1.0f, 2.0f), metal);
+    b.addBox(W(-1, 5.9f, -6), Vec3(2.0f, 0.7f, 1.6f), metal);
+    b.addBox(W(2, 7.7f, -11), Vec3(0.15f, 4.0f, 0.15f), roof);
+
+    // ---- Saamne lot: asphalt, lakeeren, 2 gaadiyan, bollard, kachre ka dabba ----
+    b.addQuad(W(-13, 0.04f, 15), W(14.5f, 0.04f, 15), W(14.5f, 0.04f, 2), W(-13, 0.04f, 2), asphalt);
+    const float stallX[3] = {-11.5f, -6.5f, -0.5f};
+    for (float lx : stallX)
+        b.addQuad(W(lx - 0.06f, 0.06f, 11.0f), W(lx + 0.06f, 0.06f, 11.0f),
+                  W(lx + 0.06f, 0.06f, 4.0f), W(lx - 0.06f, 0.06f, 4.0f), lineC);
+    addCarModel(b, col, W(-9.0f, 0.0f, 8.0f), Vec3(0.25f, 0.25f, 0.28f), true);
+    addCarModel(b, col, W(-3.5f, 0.0f, 8.0f), Vec3(0.70f, 0.15f, 0.15f), true);
+
+    const float bolX[4] = {-12.0f, -10.0f, -3.0f, -1.0f};
+    for (float x : bolX) {
+        b.addBox(W(x, 0.5f, 1.5f), Vec3(0.3f, 1.0f, 0.3f), yellow);
+        col.addBox(W(x, 0, 1.5f), 0.4f, 1.0f, 0.4f);
+    }
+
+    b.addBox(W(11.0f, 0.65f, 11.0f), Vec3(2.2f, 1.3f, 1.2f), dumpster);
+    b.addBox(W(11.0f, 1.35f, 11.0f), Vec3(2.3f, 0.1f, 1.3f), steel);
+    col.addBox(W(11.0f, 0, 11.0f), 2.2f, 1.4f, 1.2f);
+
+    places.push_back({"GUN STORE", W(-6.5f, 0, 1.0f), 4.5f});
+}
 
 
