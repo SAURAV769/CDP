@@ -82,7 +82,7 @@ struct Game {
         npcs.setSignals(&signals);        
         npcs.setCollision(&world.collision());
         story.init();
-        
+         
         story.timedChallenges = true;
         
        //world.setHours(17.9f);      // TEST: sooraj doobta hua

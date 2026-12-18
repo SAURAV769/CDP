@@ -720,16 +720,17 @@ void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float g
     B(-7.2f, 1.7f, -5.95f, 2.8f, 2.6f, 0.08f, glass);                  // floor-to-ceiling shishe
     B(0.2f, 1.7f, -5.95f, 2.8f, 2.6f, 0.08f, glass);
     B(-3, 3.0f, -4.9f, 3.4f, 0.2f, 2.2f, roofC);                       // chhajja
-    addSignText(b, "HOME", W(-3, 3.6f, -5.98f), 0.10f, 3, plate);
+   
 
     // ---- Terrace railing (neeche ki chhat ke saamne) ----
     B(-4, 4.25f, -6.1f, 12.2f, 0.1f, 0.1f, metal);
     for (int k = 0; k < 7; k++) B(-10.0f + 2.0f * k, 3.9f, -6.1f, 0.1f, 0.8f, 0.1f, metal);
 
-    // ---- Chhat par solar panel ----
-    for (int k = 0; k < 3; k++)
-        B(-9.0f + 2.5f * k, 3.7f, -11.0f, 2.0f, 0.08f, 1.2f, solar);
-
+    // ---- Garage ki chhat par solar panel (2 qataar x 3) ----
+    for (int r = 0; r < 2; r++)
+        for (int k = 0; k < 3; k++)
+            B(3.9f + 2.2f * k, 3.30f, -15.0f + 5.0f * r, 1.9f, 0.08f, 3.0f, solar);
+            
     // ---- Lawn, driveway, raasta ----
     b.addQuad(W(-13, 0.05f, 14), W(13, 0.05f, 14), W(13, 0.05f, -6), W(-13, 0.05f, -6), lawn);
     b.addQuad(W(3, 0.07f, 1.5f), W(9, 0.07f, 1.5f), W(9, 0.07f, -6), W(3, 0.07f, -6), concrete);
@@ -751,6 +752,7 @@ void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float g
     tree(-10.0f, 8.0f);
     tree(10.5f, 9.0f);
 
+    places.push_back({"HOME", W(-3, 0, -3.5f), 4.0f});
 }
 
 
