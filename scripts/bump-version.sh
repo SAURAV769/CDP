@@ -1,6 +1,11 @@
 #!/bin/bash
 set -e
 
+FORCE=0
+if [ "${1:-}" = "--force" ]; then
+  FORCE=1
+fi
+
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 VFILE="$ROOT_DIR/version.properties"
 
@@ -13,7 +18,7 @@ EOF
 fi
 
 # Skip if version.properties was already modified since HEAD (avoid double-bumping)
-if git -C "$ROOT_DIR" rev-parse --verify HEAD >/dev/null 2>&1; then
+if [ "$FORCE" -eq 0 ] && git -C "$ROOT_DIR" rev-parse --verify HEAD >/dev/null 2>&1; then
   if ! git -C "$ROOT_DIR" diff --quiet HEAD -- version.properties; then
     exit 0
   fi

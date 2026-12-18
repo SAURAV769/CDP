@@ -7,6 +7,7 @@
 #include "Renderer.h"
 #include "Input.h"
 #include "Story.h"
+#include "Places.h"
 
 // Main har frame ye bharke deta hai
 struct Hud {
@@ -16,7 +17,11 @@ struct Hud {
     float hours = 12.0f;
     Vec3 pos;                 // player/gaadi ki jagah
     float camYaw = 0.0f;
-        float fps = 0.0f;
+    float fps = 0.0f;
+    const std::vector<Place>* places = nullptr;
+    int placeNear = -1;       // paidal player kis jagah ke darwaze par (-1 = koi nahi)
+    int placeOpen = -1;       // kaunsi jagah ka panel khula hai (-1 = koi nahi)        
+        
 };
 
 class UI {
@@ -51,7 +56,8 @@ private:
     void drawControls(const Input& in, const Hud& hud, bool cutscene);
     void drawPanels(const Story& story, const Hud& hud);
     void drawDialogue(const Story& story, bool cutscene);
-
+    void drawPlacePanel(const Hud& hud);
+    
     Shader sh_;
     GLuint vao_ = 0, vbo_ = 0;
     GLint locScreen_ = -1;

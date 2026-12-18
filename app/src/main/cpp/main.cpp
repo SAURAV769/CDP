@@ -17,6 +17,7 @@
 #include "UI.h"
 #include "StreetLight.h"
 #include "TrafficSignal.h"
+#include "PlaceMarker.h"
 
 
 using Clock = std::chrono::steady_clock;
@@ -41,6 +42,9 @@ struct Game {
     UI ui;
     StreetLights lights;
     TrafficSignals signals; 
+    PlaceMarkers markers;
+    int openPlace = -1;     // jis jagah ka panel khula hai
+    int nearPlace = -1;     // jis jagah ke darwaze par player hai    
     int fpsFrames = 0;
     float fps = 0.0f;
     Clock::time_point fpsLast = Clock::now();
@@ -60,6 +64,7 @@ struct Game {
     void ensureInit() {
         if (ready) return;
         world.init();
+        markers.init(world.places());
         auto gfn = [this](float x, float z) { return world.groundHeight(x, z); };
         player.groundFn = gfn;
         camera.groundFn = gfn;
@@ -107,7 +112,14 @@ struct Game {
         sc.carCount = kCars;
         story.update(dt, sc);
 
-        bool cut = story.inCutscene();      // cutscene me player/gaadi freeze
+        bool storyCut = story.inCutscene();
+        bool closedThisFrame = false;
+        if (openPlace >= 0 && input.pressed(BTN_ACTION)) {       // Action se panel band
+            openPlace = -1;
+            closedThisFrame = true;
+        }
+        bool cut = storyCut || openPlace >= 0 || closedThisFrame;   // panel khule/band hone ke frame me sab ruka rahe
+        
 
         Vec3 rp;
         if (story.takeRespawn(rp)) {        // mission fail: shuruaati jagah par wapas
@@ -119,6 +131,19 @@ struct Game {
         }
 
         // Action: paas ki gaadi me baitho / gaadi se utro
+                // Paas ki jagah (paidal ho to)
+        nearPlace = -1;
+        if (drivingCar < 0 && !cut) {
+            const std::vector<Place>& pls = world.places();
+            float bd = 1e9f;
+            for (int i = 0; i < (int)pls.size(); i++) {
+                float dx = player.pos().x - pls[i].pos.x, dz = player.pos().z - pls[i].pos.z;
+                float d = std::sqrt(dx * dx + dz * dz);
+                if (d < pls[i].radius && d < bd) { bd = d; nearPlace = i; }
+            }
+        }
+
+        // Action: gaadi me baitho / utro, ya jagah ka panel kholo
         if (!cut && input.pressed(BTN_ACTION)) {
             if (drivingCar >= 0) {
                 player.teleport(cars[drivingCar].exitPoint());
@@ -131,8 +156,10 @@ struct Game {
                     if (d < bestD) { bestD = d; best = i; }
                 }
                 if (best >= 0) drivingCar = best;
+                else if (nearPlace >= 0) openPlace = nearPlace;
             }
         }
+        
         bool driving = drivingCar >= 0;
 
         camera.update(dt, input);
@@ -173,6 +200,7 @@ struct Game {
         world.update(dt);
         npcs.update(dt);
         lights.update(dt, camera.eye());
+        markers.update(dt);
         signals.update(dt);                
         npcs.setCollision(&world.collision());
         
@@ -219,6 +247,7 @@ struct Game {
             lights.draw(shaders, vp, camera.eye(), camFwd, gen, world.nightFactor(),
             world.lastAmbient(), world.lastSunColor());
             signals.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),(float)lights.activeCount());  
+            markers.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),(float)lights.activeCount());           
             story.drawMarker(shaders, vp, gen);
 
             Hud hud;

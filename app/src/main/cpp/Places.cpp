@@ -755,5 +755,16 @@ void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float g
     places.push_back({"HOME", W(-3, 0, -3.5f), 4.0f});
 }
 
+void placeStyle(const char* name, char& icon, Vec3& color) {
+    icon = '?';
+    color = Vec3(1.0f, 1.0f, 1.0f);
+    if (!std::strcmp(name, "POLICE STATION"))      { icon = 'P'; color = Vec3(0.25f, 0.50f, 1.00f); }
+    else if (!std::strcmp(name, "HOSPITAL"))       { icon = 'H'; color = Vec3(1.00f, 0.25f, 0.25f); }
+    else if (!std::strcmp(name, "CAR STORE"))      { icon = 'C'; color = Vec3(1.00f, 0.60f, 0.15f); }
+    else if (!std::strcmp(name, "HEALTH & SUPPLY")){ icon = '+'; color = Vec3(0.25f, 0.85f, 0.45f); }
+    else if (!std::strcmp(name, "GUN STORE"))      { icon = 'G'; color = Vec3(1.00f, 0.85f, 0.20f); }
+    else if (!std::strcmp(name, "HOME"))           { icon = 'M'; color = Vec3(0.95f, 0.55f, 1.00f); }
+}
+
 
 

@@ -281,7 +281,31 @@ void UI::drawMinimap(const Story& story, const Hud& hud) {
         worldRect(line - R2, -half, line + R2, half, {0.46f, 0.47f, 0.56f, 1.0f});
         worldRect(-half, line - R2, half, line + R2, {0.46f, 0.47f, 0.56f, 1.0f});
     }
+    
+    // Jagahon ke nishan (police, hospital, ...)
+    if (hud.places) {
+        const float padP = 0.025f * h;
+        const int ts = std::max(1, S_ - 1);
+        for (const Place& pl : *hud.places) {
+            P p = tm(pl.pos.x, pl.pos.z);
+            bool clamped = false;
+            if (p.x < mx0 + padP) { p.x = mx0 + padP; clamped = true; }
+            if (p.x > mx0 + size - padP) { p.x = mx0 + size - padP; clamped = true; }
+            if (p.y < my0 + padP) { p.y = my0 + padP; clamped = true; }
+            if (p.y > my0 + size - padP) { p.y = my0 + size - padP; clamped = true; }
 
+            char icon;
+            Vec3 pc;
+            placeStyle(pl.name, icon, pc);
+            float sz = 0.016f * h;
+            float a = clamped ? 0.65f : 1.0f;
+            rect(p.x - sz - 2, p.y - sz - 2, 2 * sz + 4, 2 * sz + 4, {1, 1, 1, a});
+            rect(p.x - sz, p.y - sz, 2 * sz, 2 * sz, {pc.x, pc.y, pc.z, a});
+            char s[2] = {icon, 0};
+            text(p.x - 2.5f * ts, p.y - 3.5f * ts, s, ts, {0, 0, 0, a});
+        }
+    }
+    
     // Objective ka nishan (bahar ho to kinare par chipka)
     if (story.hasMarker()) {
         Vec3 mp = story.markerPos();
@@ -351,14 +375,14 @@ void UI::drawControls(const Input& in, const Hud& hud, bool cutscene) {
         if (cutscene) {
             label = "SKIP";
         } else if (b == BTN_ACTION) {
-            label = hud.driving ? "EXIT" : (hud.nearCar ? "ENTER" : "USE");
+            label = hud.driving ? "EXIT" : ((hud.nearCar || hud.placeNear >= 0) ? "ENTER" : "USE");
         } else if (b == BTN_JUMP) {
             label = hud.driving ? "BRAKE" : "JUMP";
         } else {
             label = hud.driving ? "BOOST" : "RUN";
         }
 
-        bool lit = in.down(b) || (b == BTN_ACTION && hud.nearCar && !hud.driving && !cutscene);
+        bool lit = in.down(b) || (b == BTN_ACTION && (hud.nearCar || hud.placeNear >= 0) && !hud.driving && !cutscene);
         circle(bx, by, br, {1, 1, 1, in.down(b) ? 0.40f : 0.14f});
         ring(bx, by, br * 0.93f, br, lit ? Col{1.0f, 0.85f, 0.3f, 0.95f} : Col{1, 1, 1, 0.5f});
 
@@ -412,6 +436,45 @@ void UI::drawDialogue(const Story& story, bool cutscene) {
             y += 10.0f * S_;
         }
     }
+}
+
+static const char* placeDesc(const char* n) {
+    if (sameStr(n, "POLICE STATION"))  return "Police Station. Wanted level and police missions will be here. Coming soon.";
+    if (sameStr(n, "HOSPITAL"))        return "Hospital. Heal and recover here. Coming soon.";
+    if (sameStr(n, "CAR STORE"))       return "Car Store. Buy and change cars here. Coming soon.";
+    if (sameStr(n, "HEALTH & SUPPLY")) return "Health and Supply. Buy medicine and supplies here. Coming soon.";
+    if (sameStr(n, "GUN STORE"))       return "Gun Store. Weapons shop. Coming soon.";
+    if (sameStr(n, "HOME"))            return "Home. Save your game and rest here. Coming soon.";
+    return "Coming soon.";
+}
+
+void UI::drawPlacePanel(const Hud& hud) {
+    if (!hud.places || hud.placeOpen < 0 || hud.placeOpen >= (int)hud.places->size()) return;
+    const Place& pl = (*hud.places)[hud.placeOpen];
+    char icon;
+    Vec3 pc;
+    placeStyle(pl.name, icon, pc);
+
+    rect(0, 0, W_, H_, {0, 0, 0, 0.45f});                        // peeche andhera
+    float pw = 0.56f * W_, ph = 0.46f * H_;
+    float px = (W_ - pw) * 0.5f, py = (H_ - ph) * 0.5f;
+    rect(px, py, pw, ph, {0.05f, 0.06f, 0.09f, 0.94f});
+    rect(px, py, pw, 0.012f * H_, {pc.x, pc.y, pc.z, 1.0f});
+
+    float pad = 0.03f * H_;
+    int ts = S_ + 1;
+    float y = py + pad + 0.012f * H_;
+    textShadow(px + pad, y, pl.name, ts, {pc.x, pc.y, pc.z, 1.0f});
+    y += 14.0f * ts;
+
+    auto lines = wrapText(placeDesc(pl.name), (int)((pw - 2 * pad) / (6.0f * S_)));
+    for (auto& ln : lines) {
+        text(px + pad, y, ln, S_, {1, 1, 1, 1});
+        y += 10.0f * S_;
+    }
+
+    std::string hint = "ACTION: CLOSE";
+    text(px + pw - pad - textW(hint, S_), py + ph - pad - 7.0f * S_, hint, S_, {1.0f, 0.85f, 0.3f, 1.0f});
 }
 
 // ---------------------------------------------------------------------------
@@ -498,6 +561,13 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
     drawControls(in, hud, cut);
     if (!cut) drawPanels(story, hud);
     drawDialogue(story, cut);
+    if (!cut && hud.placeOpen < 0 && hud.placeNear >= 0 && hud.places &&
+        hud.placeNear < (int)hud.places->size()) {
+        std::string s = std::string("USE: ") + (*hud.places)[hud.placeNear].name;
+        int sc = S_ + 1;
+        textShadow((W_ - textW(s, sc)) * 0.5f, 0.78f * H_, s, sc, {1.0f, 0.95f, 0.6f, 1.0f});
+    }
+    if (hud.placeOpen >= 0) drawPlacePanel(hud);
     if (cut && story.bannerTime() > 0.0f) {
         std::string s = story.banner();
         int sc = S_ * 2;

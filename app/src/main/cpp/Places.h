@@ -49,6 +49,9 @@ void buildGunStore2(MeshBuilder& b, Collision& col, float px, float pz, float gy
 void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float gy,
                      std::vector<Place>& places);
                      
+// Har jagah ka akshar aur rang (minimap aur 3D marker ke liye)
+void placeStyle(const char* name, char& icon, Vec3& color);
+
                                          
                     
                                                                
