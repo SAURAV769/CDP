@@ -267,6 +267,9 @@ struct Game {
             hud.hours = world.hours();
             hud.pos = hudPos;
             hud.camYaw = camera.yaw();
+            hud.places = &world.places();
+            hud.placeNear = nearPlace;
+            hud.placeOpen = openPlace;
             hud.fps = fps;
             ui.draw(renderer, input, story, hud);
         }
