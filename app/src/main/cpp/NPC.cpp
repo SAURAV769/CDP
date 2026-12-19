@@ -2,6 +2,7 @@
 #include "World.h"
 #include "ViewFrustum.h"
 #include "TrafficSignal.h"
+#include <ctime>
 #include "Log.h"
 #include <algorithm>
 #include <cmath>
@@ -23,13 +24,6 @@ static float wrapPi(float a) {
 }
 
 // Camera ke saamne aur paas hai to hi draw karo
-static bool seen(Vec3 p, Vec3 camPos, Vec3 camFwd, float maxDist) {
-    Vec3 d = p - camPos;
-    float dist = length(d);
-    if (dist > maxDist) return false;
-    if (dist < 20.0f) return true;
-    return dot(d, camFwd) > 0.2f * dist;
-}
 
 float NPCSystem::rnd01() {
     rng_ = rng_ * 1664525u + 1013904223u;
@@ -46,6 +40,7 @@ int NPCSystem::rndInt(int n) {
 // ---------------------------------------------------------------------------
 
 void NPCSystem::init(int pedCount, int carCount) {
+    rng_ = (unsigned)std::time(nullptr) * 2654435761u + 12345u;    // har baar naya random
     const Vec3 shirts[6] = {
         Vec3(0.95f, 0.40f, 0.55f), Vec3(0.30f, 0.75f, 0.85f), Vec3(0.98f, 0.80f, 0.25f),
         Vec3(0.55f, 0.85f, 0.45f), Vec3(0.90f, 0.90f, 0.92f), Vec3(0.65f, 0.45f, 0.90f)

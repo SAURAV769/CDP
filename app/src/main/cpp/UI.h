@@ -21,7 +21,11 @@ struct Hud {
     const std::vector<Place>* places = nullptr;
     int placeNear = -1;       // paidal player kis jagah ke darwaze par (-1 = koi nahi)
     int placeOpen = -1;       // kaunsi jagah ka panel khula hai (-1 = koi nahi)        
-        
+    float fade = 0.0f;            // 0 = saaf, 1 = poori kaali screen (rest ke waqt)
+    bool inside = false;          // ghar ke andar hai?
+    const char* placeMsg = "";    // panel me chhota sandesh (jaise "GAME SAVED")
+    
+            
 };
 
 class UI {

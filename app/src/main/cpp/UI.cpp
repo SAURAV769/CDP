@@ -372,17 +372,20 @@ void UI::drawControls(const Input& in, const Hud& hud, bool cutscene) {
         float br = Input::buttonRadius(b, ih);
 
         const char* label = "";
-        if (cutscene) {
+        if (hud.placeOpen >= 0 && hud.places && hud.placeOpen < (int)hud.places->size()) {
+            PlaceMenu pm = placeMenu((*hud.places)[hud.placeOpen].name);
+            label = (b == BTN_ACTION) ? "CLOSE" : (b == BTN_JUMP ? pm.labelA : pm.labelB);
+            if (!label[0]) continue;                    // is jagah par ye button kaam nahi karta
+        } else if (cutscene) {
             label = "SKIP";
         } else if (b == BTN_ACTION) {
-            label = hud.driving ? "EXIT" : ((hud.nearCar || hud.placeNear >= 0) ? "ENTER" : "USE");
+            label = (hud.driving || hud.inside) ? "EXIT" : ((hud.nearCar || hud.placeNear >= 0) ? "ENTER" : "USE");
         } else if (b == BTN_JUMP) {
             label = hud.driving ? "BRAKE" : "JUMP";
         } else {
             label = hud.driving ? "BOOST" : "RUN";
         }
-
-        bool lit = in.down(b) || (b == BTN_ACTION && (hud.nearCar || hud.placeNear >= 0) && !hud.driving && !cutscene);
+        bool lit = in.down(b) || (b == BTN_ACTION && hud.inside) || (b == BTN_ACTION && (hud.nearCar || hud.placeNear >= 0) && !hud.driving && !cutscene);
         circle(bx, by, br, {1, 1, 1, in.down(b) ? 0.40f : 0.14f});
         ring(bx, by, br * 0.93f, br, lit ? Col{1.0f, 0.85f, 0.3f, 0.95f} : Col{1, 1, 1, 0.5f});
 
@@ -438,22 +441,13 @@ void UI::drawDialogue(const Story& story, bool cutscene) {
     }
 }
 
-static const char* placeDesc(const char* n) {
-    if (sameStr(n, "POLICE STATION"))  return "Police Station. Wanted level and police missions will be here. Coming soon.";
-    if (sameStr(n, "HOSPITAL"))        return "Hospital. Heal and recover here. Coming soon.";
-    if (sameStr(n, "CAR STORE"))       return "Car Store. Buy and change cars here. Coming soon.";
-    if (sameStr(n, "HEALTH & SUPPLY")) return "Health and Supply. Buy medicine and supplies here. Coming soon.";
-    if (sameStr(n, "GUN STORE"))       return "Gun Store. Weapons shop. Coming soon.";
-    if (sameStr(n, "HOME"))            return "Home. Save your game and rest here. Coming soon.";
-    return "Coming soon.";
-}
-
 void UI::drawPlacePanel(const Hud& hud) {
     if (!hud.places || hud.placeOpen < 0 || hud.placeOpen >= (int)hud.places->size()) return;
     const Place& pl = (*hud.places)[hud.placeOpen];
     char icon;
     Vec3 pc;
     placeStyle(pl.name, icon, pc);
+    PlaceMenu pm = placeMenu(pl.name);
 
     rect(0, 0, W_, H_, {0, 0, 0, 0.45f});                        // peeche andhera
     float pw = 0.56f * W_, ph = 0.46f * H_;
@@ -467,12 +461,26 @@ void UI::drawPlacePanel(const Hud& hud) {
     textShadow(px + pad, y, pl.name, ts, {pc.x, pc.y, pc.z, 1.0f});
     y += 14.0f * ts;
 
-    auto lines = wrapText(placeDesc(pl.name), (int)((pw - 2 * pad) / (6.0f * S_)));
+    auto lines = wrapText(pm.descr, (int)((pw - 2 * pad) / (6.0f * S_)));
     for (auto& ln : lines) {
         text(px + pad, y, ln, S_, {1, 1, 1, 1});
         y += 10.0f * S_;
     }
+    y += 8.0f * S_;
 
+    // Vikalp (buttons par bhi yahi naam dikhte hain)
+    if (pm.labelA[0]) {
+        text(px + pad, y, std::string("[") + pm.labelA + "]  " + pm.descA, S_, {0.6f, 0.95f, 1.0f, 1.0f});
+        y += 11.0f * S_;
+    }
+    if (pm.labelB[0]) {
+        text(px + pad, y, std::string("[") + pm.labelB + "]  " + pm.descB, S_, {0.6f, 0.95f, 1.0f, 1.0f});
+        y += 11.0f * S_;
+    }
+
+    if (hud.placeMsg && hud.placeMsg[0]) {
+        text(px + pad, py + ph - pad - 7.0f * S_, hud.placeMsg, S_, {0.4f, 1.0f, 0.5f, 1.0f});
+    }
     std::string hint = "ACTION: CLOSE";
     text(px + pw - pad - textW(hint, S_), py + ph - pad - 7.0f * S_, hint, S_, {1.0f, 0.85f, 0.3f, 1.0f});
 }
@@ -557,7 +565,7 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
     bool cut = story.inCutscene();
 
     begin();
-    if (!cut) drawMinimap(story, hud);
+    if (!cut && !hud.inside) drawMinimap(story, hud);
     drawControls(in, hud, cut);
     if (!cut) drawPanels(story, hud);
     drawDialogue(story, cut);
@@ -599,5 +607,6 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
                                   : Col{1.0f, 0.3f, 0.25f, 0.95f};
         textShadow(0.012f * H_, H_ - 0.012f * H_ - 7.0f * fs, fb, fs, fc);
     }
+    if (hud.fade > 0.001f) rect(0, 0, W_, H_, {0, 0, 0, hud.fade});    // rest ke waqt screen kaali
     end();
 }

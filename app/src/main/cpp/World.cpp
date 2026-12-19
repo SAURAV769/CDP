@@ -122,34 +122,8 @@ static Lighting lightingAt(float h) {
 // Frustum culling (camera ke bahar ke blocks draw nahi hote)
 // ---------------------------------------------------------------------------
 
-struct Frustum { float p[6][4]; };
 
-static Frustum makeFrustum(const Mat4& m) {
-    auto at = [&](int r, int c) { return m.m[c * 4 + r]; };
-    Frustum f;
-    int n = 0;
-    for (int i = 0; i < 3; i++) {
-        for (int s = -1; s <= 1; s += 2) {
-            float a = at(3, 0) + s * at(i, 0);
-            float b = at(3, 1) + s * at(i, 1);
-            float c = at(3, 2) + s * at(i, 2);
-            float d = at(3, 3) + s * at(i, 3);
-            float l = std::sqrt(a * a + b * b + c * c);
-            if (l > 1e-6f) { a /= l; b /= l; c /= l; d /= l; }
-            f.p[n][0] = a; f.p[n][1] = b; f.p[n][2] = c; f.p[n][3] = d;
-            n++;
-        }
-    }
-    return f;
-}
 
-static bool sphereVisible(const Frustum& f, Vec3 c, float r) {
-    for (int i = 0; i < 6; i++) {
-        float d = f.p[i][0] * c.x + f.p[i][1] * c.y + f.p[i][2] * c.z + f.p[i][3];
-        if (d < -r) return false;
-    }
-    return true;
-}
 
 // ---------------------------------------------------------------------------
 // World
@@ -367,6 +341,17 @@ void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
     for (Chunk& c : chunks_) {
                 if (fr.visible(c.center, c.radius, cp, drawDistance)) c.mesh.draw(gen);
     }
+    
+        // Ghar ke andar ki cheezein: andar ki apni garam roshni (bahar ke din/raat ka asar nahi)
+    for (Chunk& c : chunks_) {
+        if (!c.hasIndoor) continue;
+        if (length(c.center - cp) > 60.0f) continue;
+        s.setVec3("uAmbient", Vec3(0.85f, 0.80f, 0.72f));
+        s.setVec3("uSunColor", Vec3(0.22f, 0.20f, 0.17f));
+        c.indoor.draw(gen);
+    }
+    s.setVec3("uAmbient", l.ambient);                 // baaki cheezon ke liye wapas
+    s.setVec3("uSunColor", sunColor);
 }
 
 // Shehar ke charon taraf zameen: halki dhalaan (heightfield), ghaas + palm, sabse bahar ret
@@ -613,11 +598,13 @@ void World::buildSites() {
     {
         Vec3 p = homePos();
         float gy = heightRaw(p.x, p.z);
-        MeshBuilder b;
-        buildPlayerHome(b, col_, p.x, p.z, gy, places_);
+        MeshBuilder b, ind;
+        buildPlayerHome(b, ind, col_, p.x, p.z, gy, places_);
         Chunk c;
         c.mesh.set(b);
-        c.center = Vec3(p.x, gy + 5.0f, p.z);
+        c.indoor.set(ind);
+        c.hasIndoor = true;
+        c.center = Vec3(p.x + 10.0f, gy + 5.0f, p.z);
         c.radius = 40.0f;
         chunks_.push_back(std::move(c));
     }

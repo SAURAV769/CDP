@@ -57,6 +57,8 @@ public:
 private:
     struct Chunk {
         Mesh mesh;
+        Mesh indoor;                // andar ki cheezein (ghar ke liye), andar ki roshni me draw hoti hain
+        bool hasIndoor = false;
         Vec3 center;
         float radius = 48.0f;
     };

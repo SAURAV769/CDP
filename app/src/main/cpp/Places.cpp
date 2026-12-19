@@ -659,14 +659,18 @@ void buildGunStore2(MeshBuilder& b, Collision& col, float px, float pz, float gy
 
 
 // ---------------------------------------------------------------------------
-// Player ka ghar: aadhunik villa. Muh -X (paschim) ki taraf.
+// Player ka ghar: aadhunik villa. Muh -X (paschim) ki taraf. Neeche ki manzil andar se khokhli.
 // ---------------------------------------------------------------------------
 
-void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float gy,
+static HomeBounds g_homeBounds;
+const HomeBounds& homeBounds() { return g_homeBounds; }
+
+void buildPlayerHome(MeshBuilder& b, MeshBuilder& ind, Collision& col, float px, float pz, float gy,
                      std::vector<Place>& places) {
     const Vec3 wall(0.93f, 0.90f, 0.84f);
     const Vec3 white(0.95f, 0.95f, 0.96f);
     const Vec3 woodC(0.50f, 0.33f, 0.18f);
+    const Vec3 wood2(0.38f, 0.25f, 0.14f);
     const Vec3 roofC(0.28f, 0.29f, 0.33f);
     const Vec3 glass(0.12f, 0.17f, 0.27f);
     const Vec3 stone(0.50f, 0.50f, 0.52f);
@@ -683,6 +687,20 @@ void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float g
     const Vec3 solar(0.10f, 0.14f, 0.32f);
     const Vec3 plate(0.10f, 0.10f, 0.12f);
 
+    // Andar ke rang
+    const Vec3 floorC(0.58f, 0.42f, 0.28f);
+    const Vec3 ceilC(0.96f, 0.96f, 0.97f);
+    const Vec3 inWall(0.93f, 0.91f, 0.86f);
+    const Vec3 sky(0.75f, 0.88f, 1.00f);
+    const Vec3 dark(0.06f, 0.06f, 0.08f);
+    const Vec3 sofaC(0.30f, 0.40f, 0.55f);
+    const Vec3 sofaL(0.40f, 0.52f, 0.68f);
+    const Vec3 steel(0.75f, 0.78f, 0.82f);
+    const Vec3 lampC(1.40f, 1.30f, 1.00f);
+    const Vec3 rugC(0.55f, 0.22f, 0.22f);
+    const Vec3 bedC(0.85f, 0.88f, 0.95f);
+    const Vec3 blueC(0.30f, 0.45f, 0.70f);
+
     // Local: lx = daayein (viewer ke), lz = aage (ghar ka muh). World: +lz = -X (paschim), +lx = +Z.
     auto W = [&](float lx, float y, float lz) { return Vec3(px - lz, gy + y, pz + lx); };
     auto B = [&](float lx, float y, float lz, float sx, float sy, float sz, Vec3 c) {
@@ -691,58 +709,81 @@ void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float g
     auto C = [&](float lx, float lz, float sx, float sy, float sz) {
         col.addBox(W(lx, 0.0f, lz), sz, sy, sx);
     };
+    // Andar ki cheezein (andar ki roshni me draw hoti hain)
+    auto I = [&](float lx, float y, float lz, float sx, float sy, float sz, Vec3 c) {
+        ind.addBox(W(lx, y, lz), Vec3(sz, sy, sx), c);
+    };
+    auto IP = [&](float lx, float lz, float sx, float sy, float sz, Vec3 c) {   // zameen par rakhi, takkar wali
+        I(lx, 0.03f + sy * 0.5f, lz, sx, sy, sz, c);
+        C(lx, lz, sx, sy, sz);
+    };
+    // Dono taraf se dikhne wala chaukor (winding ki galti se gayab na ho)
+    auto QD = [&](Vec3 a, Vec3 b2, Vec3 c2, Vec3 d, Vec3 col2) {
+        ind.addQuad(a, b2, c2, d, col2);
+        ind.addQuad(d, c2, b2, a, col2);
+    };
 
     // ---- Neev ----
     B(0, -1.0f, -12.0f, 22.0f, 2.0f, 13.0f, stone);
 
-    // ---- Neeche ki manzil: lx -10..2, lz -18..-6, 3.4 m ----
-    B(-4, 1.7f, -12.0f, 12.0f, 3.4f, 12.0f, wall);
-    B(-4, 3.5f, -12.0f, 12.4f, 0.2f, 12.4f, roofC);                    // chhat ki patti
-    C(-4, -12.0f, 12.0f, 3.4f, 12.0f);
+    // ---- Neeche ki manzil: lx -10..2, lz -18..-6, 3.4 m. Andar se khokhli, saamne darwaza (lx -3.8..-2.2) ----
+    B(-6.9f, 1.7f, -6.2f, 6.2f, 3.4f, 0.4f, wall);               // saamne, baayein
+    B(-0.1f, 1.7f, -6.2f, 4.2f, 3.4f, 0.4f, wall);               // saamne, daayein
+    B(-3.0f, 2.9f, -6.2f, 1.6f, 1.0f, 0.4f, wall);               // darwaze ke upar
+    B(-4.0f, 1.7f, -17.8f, 12.0f, 3.4f, 0.4f, wall);             // peeche
+    B(-9.8f, 1.7f, -12.0f, 0.4f, 3.4f, 12.0f, wall);             // baayein
+    B(1.8f, 1.7f, -12.0f, 0.4f, 3.4f, 12.0f, wall);              // daayein
+    B(-4.0f, 3.25f, -12.0f, 12.0f, 0.3f, 12.0f, wall);           // chhat
+    B(-4.0f, 3.5f, -12.0f, 12.4f, 0.2f, 12.4f, roofC);           // chhat ki patti
+    C(-6.9f, -6.2f, 6.2f, 3.4f, 0.4f);
+    C(-0.1f, -6.2f, 4.2f, 3.4f, 0.4f);
+    C(-4.0f, -17.8f, 12.0f, 3.4f, 0.4f);
+    C(-9.8f, -12.0f, 0.4f, 3.4f, 12.0f);
+    C(1.8f, -12.0f, 0.4f, 3.4f, 12.0f);
 
-    // ---- Upar ki manzil: lx -10..-1, lz -17..-8.5, 3.0 m (saamne se peeche hati hui) ----
+    // ---- Upar ki manzil (abhi band, sirf bahar se): lx -10..-1, lz -17..-8.5, 3.0 m ----
     B(-5.5f, 4.9f, -12.75f, 9.0f, 3.0f, 8.5f, white);
     B(-5.5f, 6.5f, -12.75f, 9.4f, 0.25f, 8.9f, roofC);
-    B(-5.5f, 4.9f, -8.5f, 6.5f, 2.2f, 0.1f, woodC);                    // lakdi ki cladding patti
-    B(-7.5f, 4.9f, -8.46f, 3.2f, 2.2f, 0.06f, glass);                  // upar ki badi khidkiyan
+    B(-5.5f, 4.9f, -8.5f, 6.5f, 2.2f, 0.1f, woodC);
+    B(-7.5f, 4.9f, -8.46f, 3.2f, 2.2f, 0.06f, glass);
     B(-3.2f, 4.9f, -8.46f, 3.2f, 2.2f, 0.06f, glass);
 
     // ---- Garage: lx 2..10, lz -18..-6, 3.0 m ----
     B(6, 1.5f, -12.0f, 8.0f, 3.0f, 12.0f, white);
     B(6, 3.1f, -12.0f, 8.4f, 0.25f, 12.4f, roofC);
     C(6, -12.0f, 8.0f, 3.0f, 12.0f);
-    B(6, 1.3f, -5.95f, 5.6f, 2.6f, 0.08f, garageC);                    // roller darwaza
+    B(6, 1.3f, -5.95f, 5.6f, 2.6f, 0.08f, garageC);
     for (int k = 0; k < 5; k++)
         B(6, 0.4f + 0.5f * k, -5.9f, 5.6f, 0.05f, 0.05f, grooveC);
 
-    // ---- Saamne: darwaza, shishe, chhajja, nameplate ----
-    B(-3, 1.2f, -5.95f, 1.6f, 2.4f, 0.08f, woodC);                     // darwaza
-    B(-7.2f, 1.7f, -5.95f, 2.8f, 2.6f, 0.08f, glass);                  // floor-to-ceiling shishe
+    // ---- Saamne: darwaze ka frame, khula patta, shishe, chhajja, nameplate ----
+    B(-3.85f, 1.2f, -6.2f, 0.12f, 2.4f, 0.5f, woodC);            // frame ke dono khambe
+    B(-2.15f, 1.2f, -6.2f, 0.12f, 2.4f, 0.5f, woodC);
+    I(-3.9f, 1.2f, -7.2f, 0.08f, 2.4f, 1.6f, woodC);             // darwaze ka patta, andar ki taraf khula
+    B(-7.2f, 1.7f, -5.95f, 2.8f, 2.6f, 0.08f, glass);
     B(0.2f, 1.7f, -5.95f, 2.8f, 2.6f, 0.08f, glass);
-    B(-3, 3.0f, -4.9f, 3.4f, 0.2f, 2.2f, roofC);                       // chhajja
-   
+    B(-3, 3.0f, -4.9f, 3.4f, 0.2f, 2.2f, roofC);
+    addSignText(b, "HOME", W(-3, 3.6f, -5.98f), 0.10f, 3, plate);
 
-    // ---- Terrace railing (neeche ki chhat ke saamne) ----
+    // ---- Terrace railing ----
     B(-4, 4.25f, -6.1f, 12.2f, 0.1f, 0.1f, metal);
     for (int k = 0; k < 7; k++) B(-10.0f + 2.0f * k, 3.9f, -6.1f, 0.1f, 0.8f, 0.1f, metal);
 
-    // ---- Garage ki chhat par solar panel (2 qataar x 3) ----
+    // ---- Garage ki chhat par solar panel ----
     for (int r = 0; r < 2; r++)
         for (int k = 0; k < 3; k++)
             B(3.9f + 2.2f * k, 3.30f, -15.0f + 5.0f * r, 1.9f, 0.08f, 3.0f, solar);
-            
+
     // ---- Lawn, driveway, raasta ----
     b.addQuad(W(-13, 0.05f, 14), W(13, 0.05f, 14), W(13, 0.05f, -6), W(-13, 0.05f, -6), lawn);
     b.addQuad(W(3, 0.07f, 1.5f), W(9, 0.07f, 1.5f), W(9, 0.07f, -6), W(3, 0.07f, -6), concrete);
-    b.addQuad(W(-3.9f, 0.07f, 0.0f), W(-2.1f, 0.07f, 0.0f), W(-2.1f, 0.07f, -6), W(-3.9f, 0.07f, -6), pathC);
+    b.addQuad(W(-3.8f, 0.07f, 0.0f), W(-2.2f, 0.07f, 0.0f), W(-2.2f, 0.07f, -6), W(-3.8f, 0.07f, -6), pathC);
 
-    // ---- Hedge (dono taraf) ----
+    // ---- Hedge, ped ----
     B(-12.5f, 0.5f, 2.0f, 1.0f, 1.0f, 16.0f, hedge);
     B(12.5f, 0.5f, 2.0f, 1.0f, 1.0f, 16.0f, hedge);
     C(-12.5f, 2.0f, 1.0f, 1.0f, 16.0f);
     C(12.5f, 2.0f, 1.0f, 1.0f, 16.0f);
-
-    // ---- 2 ped ----
     auto tree = [&](float lx, float lz) {
         B(lx, 1.4f, lz, 0.5f, 2.8f, 0.5f, trunk);
         B(lx, 3.6f, lz, 2.6f, 2.2f, 2.6f, leafA);
@@ -751,6 +792,89 @@ void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float g
     };
     tree(-10.0f, 8.0f);
     tree(10.5f, 9.0f);
+
+    // =====================================================================
+    // ANDAR (lx -9.6..1.6, lz -17.6..-6.4, unchai 3.1 m): sab andar ki roshni me draw hota hai
+    // =====================================================================
+
+    // Zameen, chhat
+    QD(W(-9.6f, 0.03f, -6.4f), W(1.6f, 0.03f, -6.4f), W(1.6f, 0.03f, -17.6f), W(-9.6f, 0.03f, -17.6f), floorC);
+    QD(W(-9.6f, 3.09f, -17.6f), W(1.6f, 3.09f, -17.6f), W(1.6f, 3.09f, -6.4f), W(-9.6f, 3.09f, -6.4f), ceilC);
+
+    // Andar ki deewarein (saamne wali deewar me darwaze ki jagah khali)
+    QD(W(-9.6f, 0.03f, -17.59f), W(1.6f, 0.03f, -17.59f), W(1.6f, 3.09f, -17.59f), W(-9.6f, 3.09f, -17.59f), inWall);   // peeche
+    QD(W(-9.59f, 0.03f, -6.4f), W(-9.59f, 0.03f, -17.6f), W(-9.59f, 3.09f, -17.6f), W(-9.59f, 3.09f, -6.4f), inWall);   // baayein
+    QD(W(1.59f, 0.03f, -17.6f), W(1.59f, 0.03f, -6.4f), W(1.59f, 3.09f, -6.4f), W(1.59f, 3.09f, -17.6f), inWall);       // daayein
+    QD(W(-3.8f, 0.03f, -6.41f), W(-9.6f, 0.03f, -6.41f), W(-9.6f, 3.09f, -6.41f), W(-3.8f, 3.09f, -6.41f), inWall);     // saamne baayein
+    QD(W(1.6f, 0.03f, -6.41f), W(-2.2f, 0.03f, -6.41f), W(-2.2f, 3.09f, -6.41f), W(1.6f, 3.09f, -6.41f), inWall);       // saamne daayein
+    QD(W(-2.2f, 2.4f, -6.41f), W(-3.8f, 2.4f, -6.41f), W(-3.8f, 3.09f, -6.41f), W(-2.2f, 3.09f, -6.41f), inWall);       // darwaze ke upar
+
+    // Saamne ki bahar wali shishon ke andar ki taraf (roshni jaisi)
+    QD(W(-5.8f, 0.45f, -6.425f), W(-8.6f, 0.45f, -6.425f), W(-8.6f, 3.0f, -6.425f), W(-5.8f, 3.0f, -6.425f), sky);
+    QD(W(1.6f, 0.45f, -6.425f), W(-1.2f, 0.45f, -6.425f), W(-1.2f, 3.0f, -6.425f), W(1.6f, 3.0f, -6.425f), sky);
+
+    // Chhat ki roshni
+    I(-7.0f, 3.07f, -10.0f, 0.8f, 0.06f, 0.8f, lampC);
+    I(-2.5f, 3.07f, -12.5f, 0.8f, 0.06f, 0.8f, lampC);
+    I(-2.0f, 3.07f, -8.5f, 0.8f, 0.06f, 0.8f, lampC);
+    I(-7.5f, 3.07f, -15.5f, 0.8f, 0.06f, 0.8f, lampC);
+
+    // ---- Living room (baayein deewar par TV, sofa uske saamne) ----
+    IP(-9.3f, -12.0f, 0.5f, 0.5f, 2.4f, wood2);                               // TV stand
+    I(-9.5f, 1.1f, -12.0f, 0.08f, 0.95f, 1.7f, dark);                         // TV
+    IP(-6.6f, -12.0f, 0.95f, 0.45f, 2.6f, sofaC);                             // sofa
+    I(-6.0f, 0.75f, -12.0f, 0.25f, 0.55f, 2.6f, sofaC);                       // sofa ki peeth
+    I(-6.6f, 0.48f, -13.4f, 0.95f, 0.65f, 0.25f, sofaL);
+    I(-6.6f, 0.48f, -10.6f, 0.95f, 0.65f, 0.25f, sofaL);
+    C(-6.0f, -12.0f, 0.4f, 1.0f, 3.0f);
+    IP(-8.0f, -12.0f, 0.7f, 0.4f, 1.4f, wood2);                               // coffee table
+    QD(W(-8.8f, 0.04f, -10.0f), W(-5.0f, 0.04f, -10.0f), W(-5.0f, 0.04f, -14.0f), W(-8.8f, 0.04f, -14.0f), rugC);
+    IP(-9.1f, -7.3f, 0.5f, 0.4f, 0.5f, Vec3(0.55f, 0.30f, 0.20f));            // gamla
+    I(-9.1f, 0.9f, -7.3f, 0.8f, 0.9f, 0.8f, Vec3(0.20f, 0.55f, 0.28f));
+
+    // ---- Kitchen (peeche ki deewar ke saath, daayein) ----
+    IP(-1.1f, -17.25f, 2.8f, 0.9f, 0.7f, steel);                              // counter
+    I(-1.1f, 0.96f, -17.25f, 2.84f, 0.06f, 0.74f, Vec3(0.20f, 0.20f, 0.22f));
+    I(-1.5f, 1.02f, -17.25f, 0.6f, 0.05f, 0.5f, dark);                        // chulha
+    I(-0.2f, 1.01f, -17.25f, 0.7f, 0.04f, 0.5f, Vec3(0.70f, 0.72f, 0.75f));   // sink
+    I(-1.1f, 2.1f, -17.42f, 2.8f, 0.8f, 0.35f, woodC);                        // upar ki almari
+    IP(1.0f, -17.2f, 0.8f, 1.9f, 0.8f, steel);                                // fridge
+
+    // ---- Dining ----
+    IP(-2.5f, -12.5f, 1.6f, 0.75f, 0.9f, woodC);
+    IP(-3.55f, -12.5f, 0.45f, 0.9f, 0.45f, wood2);
+    IP(-1.45f, -12.5f, 0.45f, 0.9f, 0.45f, wood2);
+    IP(-2.5f, -13.5f, 0.45f, 0.9f, 0.45f, wood2);
+    IP(-2.5f, -11.5f, 0.45f, 0.9f, 0.45f, wood2);
+
+    // ---- Bedroom (peeche, baayein kone me) ----
+    IP(-8.3f, -16.3f, 2.0f, 0.5f, 2.3f, woodC);                               // bed
+    I(-8.3f, 0.61f, -16.3f, 1.9f, 0.22f, 2.2f, bedC);                         // gadda
+    I(-8.3f, 0.75f, -15.8f, 1.92f, 0.08f, 1.4f, blueC);                       // chadar
+    I(-8.3f, 0.81f, -17.1f, 1.3f, 0.14f, 0.5f, white);                        // takiya
+    I(-8.3f, 0.93f, -17.45f, 2.1f, 0.9f, 0.12f, wood2);                       // headboard
+    IP(-6.7f, -17.2f, 0.5f, 0.5f, 0.5f, woodC);                               // bedside table
+    I(-6.7f, 0.68f, -17.2f, 0.2f, 0.3f, 0.2f, lampC);
+    IP(-9.2f, -8.0f, 0.7f, 2.2f, 2.0f, wood2);                                // almari
+
+    // ---- Desk aur computer (daayein deewar ke saath) ----
+    IP(1.2f, -10.0f, 0.7f, 0.75f, 1.8f, woodC);
+    I(1.45f, 1.1f, -10.0f, 0.05f, 0.45f, 0.7f, dark);
+    I(1.4f, 0.85f, -10.0f, 0.12f, 0.15f, 0.12f, steel);
+    IP(0.2f, -10.0f, 0.5f, 0.9f, 0.5f, Vec3(0.15f, 0.15f, 0.18f));
+
+    // ---- Deewar ki tasveerein (peeche) ----
+    I(-4.0f, 1.9f, -17.57f, 0.9f, 0.6f, 0.04f, Vec3(0.80f, 0.50f, 0.20f));
+    I(-5.2f, 2.0f, -17.57f, 0.6f, 0.8f, 0.04f, Vec3(0.20f, 0.50f, 0.70f));
+
+    // Ghar ke andar ki jagah (camera ko kamre ke andar rakhne ke liye)
+    g_homeBounds.minX = px + 6.4f;
+    g_homeBounds.maxX = px + 17.6f;
+    g_homeBounds.minZ = pz - 9.6f;
+    g_homeBounds.maxZ = pz + 1.6f;
+    g_homeBounds.floorY = gy;
+    g_homeBounds.ceilY = gy + 3.1f;
+    g_homeBounds.valid = true;
 
     places.push_back({"HOME", W(-3, 0, -3.5f), 4.0f});
 }
@@ -764,6 +888,22 @@ void placeStyle(const char* name, char& icon, Vec3& color) {
     else if (!std::strcmp(name, "HEALTH & SUPPLY")){ icon = '+'; color = Vec3(0.25f, 0.85f, 0.45f); }
     else if (!std::strcmp(name, "GUN STORE"))      { icon = 'G'; color = Vec3(1.00f, 0.85f, 0.20f); }
     else if (!std::strcmp(name, "HOME"))           { icon = 'M'; color = Vec3(0.95f, 0.55f, 1.00f); }
+}
+
+PlaceMenu placeMenu(const char* name) {
+    if (!std::strcmp(name, "HOME"))
+        return {"Home. Rest here or save your progress.", "SAVE", "Save your game", "REST", "Sleep until morning (6:00)"};
+    if (!std::strcmp(name, "POLICE STATION"))
+        return {"Police Station. Wanted level and police missions will be here. Coming soon.", "", "", "", ""};
+    if (!std::strcmp(name, "HOSPITAL"))
+        return {"Hospital. Heal and recover here. Coming soon.", "", "", "", ""};
+    if (!std::strcmp(name, "CAR STORE"))
+        return {"Car Store. Buy and change cars here. Coming soon.", "", "", "", ""};
+    if (!std::strcmp(name, "HEALTH & SUPPLY"))
+        return {"Health and Supply. Buy medicine and supplies here. Coming soon.", "", "", "", ""};
+    if (!std::strcmp(name, "GUN STORE"))
+        return {"Gun Store. Weapons shop. Coming soon.", "", "", "", ""};
+    return {"Coming soon.", "", "", "", ""};
 }
 
 

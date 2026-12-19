@@ -45,12 +45,31 @@ void buildGunStore2(MeshBuilder& b, Collision& col, float px, float pz, float gy
                     std::vector<Place>& places);
                     
 // Player ka ghar: city ke bahar, samtal pad par. (px, pz) = pad ka beech, gy = wahan ki unchai.
-// Ghar ka muh -X (paschim) ki taraf, sadak ki taraf.
-void buildPlayerHome(MeshBuilder& b, Collision& col, float px, float pz, float gy,
+// Ghar ka muh -X (paschim) ki taraf. b = bahar ka dhancha, ind = andar ki cheezein (andar ki roshni me draw hoti hain).
+void buildPlayerHome(MeshBuilder& b, MeshBuilder& ind, Collision& col, float px, float pz, float gy,
                      std::vector<Place>& places);
+
+// Ghar ke andar ki jagah (duniya ke coordinates). Camera ko kamre ke andar rakhne ke kaam aata hai.
+struct HomeBounds {
+    float minX = 0, maxX = 0, minZ = 0, maxZ = 0;
+    float floorY = 0, ceilY = 0;
+    bool valid = false;
+};
+const HomeBounds& homeBounds();
                      
 // Har jagah ka akshar aur rang (minimap aur 3D marker ke liye)
 void placeStyle(const char* name, char& icon, Vec3& color);
+
+// Jagah ka menu: panel me kya likha aaye, aur JUMP (A) / RUN (B) button par kya vikalp ho
+struct PlaceMenu {
+    const char* descr;
+    const char* labelA;
+    const char* descA;
+    const char* labelB;
+    const char* descB;
+};
+PlaceMenu placeMenu(const char* name);
+
 
                                          
                     

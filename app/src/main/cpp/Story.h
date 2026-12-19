@@ -41,7 +41,12 @@ public:
     const char* banner() const { return banner_.c_str(); }
     float bannerTime() const { return bannerTimer_; }     // > 0 jab tak dikhana hai
     bool finished() const { return finished_; }
-
+    
+    // Save/load ke liye
+    int missionIndex() const { return mission_; }
+    int stepIndex() const { return step_; }
+    void restore(int mission, int step);
+    
     // UI ke bina timer dikhta nahi, isliye abhi band. File 13 ke baad true kar dena.
     bool timedChallenges = false;
 

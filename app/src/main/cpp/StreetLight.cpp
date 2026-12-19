@@ -7,13 +7,6 @@ static const float HALF_PI = 1.5707963f;
 
 static float blockCenter(int i) { return (i - (World::kBlocks - 1) * 0.5f) * World::kPitch; }
 
-static bool seen(Vec3 p, Vec3 camPos, Vec3 camFwd, float maxDist) {
-    Vec3 d = p - camPos;
-    float dist = length(d);
-    if (dist > maxDist) return false;
-    if (dist < 20.0f) return true;
-    return dot(d, camFwd) > 0.2f * dist;
-}
 
 Vec3 StreetLights::headPos(const Light& L) {
     return Vec3(L.pos.x + std::sin(L.armYaw) * 1.9f, 6.2f, L.pos.z + std::cos(L.armYaw) * 1.9f);

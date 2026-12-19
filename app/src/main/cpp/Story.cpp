@@ -379,3 +379,17 @@ void Story::drawMarker(ShaderLib& sh, const Mat4& vp, int gen) {
     s.setMat4("uModel", m2);
     pillar.draw(gen);
 }
+
+void Story::restore(int m, int s) {
+    if (m < 0) m = 0;
+    if (m >= (int)missions_.size()) {          // poora chapter pehle hi khatam
+        mission_ = (int)missions_.size();
+        finished_ = true;
+        return;
+    }
+    mission_ = m;
+    step_ = std::max(0, std::min(s, (int)missions_[m].steps.size() - 1));
+    finished_ = false;
+    needBegin_ = true;
+}
+
