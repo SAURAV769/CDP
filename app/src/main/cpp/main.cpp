@@ -88,44 +88,10 @@ struct Game {
         return i >= 0 && i < (int)world.places().size() && !std::strcmp(world.places()[i].name, "HOME");
     }
 
-    Vec3 homeDoorPos() {
-        for (const Place& p : world.places())
-            if (!std::strcmp(p.name, "HOME")) return p.pos;
-        return Vec3(231.5f, 0.0f, 93.0f);
-    }
 
-    void enterHome() {
-        inside = true;
-        openPlace = -1;
-        player.teleport(interior.spawnPos());
-        camera.snapTo(player.pos());
-        saveGame();
-    }
 
-    void exitHome() {
-        inside = false;
-        Vec3 p = homeDoorPos();
-        player.teleport(Vec3(p.x, world.groundHeight(p.x, p.z), p.z));
-        camera.snapTo(player.pos());
-        saveGame();
-    }
 
-    void onPlaceAction(const char* name, int slot) {
-        if (!std::strcmp(name, "HOME")) {
-            if (slot == 0) {
-                saveGame();
-            } else {
-                openPlace = -1;                 // panel band, neend shuru
-                sleepT = 0.0f;
-                sleepApplied = false;
-            }
-        }
-    }
 
-    float fadeValue() const {
-        if (sleepT < 0.0f) return 0.0f;
-        return sleepT < 0.7f ? sleepT / 0.7f : std::max(0.0f, (1.6f - sleepT) / 0.9f);
-    }
           
     int fpsFrames = 0;
     float fps = 0.0f;
@@ -280,7 +246,7 @@ struct Game {
         else camera.clearOverride();
         
         camIn += ((inHouse ? 1.0f : 0.0f) - camIn) * (1.0f - std::exp(-6.0f * dt));
-        if (camIn > 0.02f && !storyCut) {             // ghar ke andar camera kamre me hi rahe
+       /*if (camIn > 0.02f && !storyCut) {             // ghar ke andar camera kamre me hi rahe
             camera.clearOverride();
             Vec3 e0 = camera.eye(), f = camera.focus();
             Vec3 e1 = e0;
@@ -288,7 +254,7 @@ struct Game {
             e1.z = std::max(hb.minZ + 0.4f, std::min(hb.maxZ - 0.4f, e1.z));
             e1.y = std::max(hb.floorY + 0.5f, std::min(hb.ceilY - 0.3f, e1.y));
             camera.setOverride(e0 + (e1 - e0) * camIn, f);
-        }
+        } */
 
 
         hudPos = focus;

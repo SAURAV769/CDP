@@ -1,5 +1,6 @@
 #include "StreetLight.h"
 #include "World.h"
+#include "ViewFrustum.h"
 #include <algorithm>
 #include <cmath>
 
@@ -193,9 +194,12 @@ void StreetLights::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd,
     Shader& s = sh.world;
     s.use();
 
+    ViewFrustum fr;
+    fr.set(vp);
+
     // 1) Khambe
     for (const Light& L : lights_) {
-        if (!seen(L.pos, camPos, camFwd, 110.0f)) continue;
+        if (!fr.visible(L.pos + Vec3(0.0f, 3.0f, 0.0f), 7.0f, camPos, 95.0f)) continue;
         Mat4 m = modelOf(L.pos, L.armYaw, L.state, L.angle, L.fallYaw);
         s.setMat4("uMVP", vp * m);
         s.setMat4("uModel", m);
@@ -209,7 +213,7 @@ void StreetLights::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd,
         s.setFloat("uLCount", 0.0f);                          // plate par point light na jode
         for (const Light& L : lights_) {
             if (L.state != 0) continue;
-            if (!seen(L.pos, camPos, camFwd, 140.0f)) continue;
+            if (!fr.visible(L.pos + Vec3(0.0f, 3.0f, 0.0f), 7.0f, camPos, 110.0f)) continue;
             Mat4 m = Mat4::translate(L.pos) * Mat4::rotateY(L.armYaw);
             s.setMat4("uMVP", vp * m);
             s.setMat4("uModel", m);

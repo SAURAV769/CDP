@@ -763,7 +763,6 @@ void buildPlayerHome(MeshBuilder& b, MeshBuilder& ind, Collision& col, float px,
     B(-7.2f, 1.7f, -5.95f, 2.8f, 2.6f, 0.08f, glass);
     B(0.2f, 1.7f, -5.95f, 2.8f, 2.6f, 0.08f, glass);
     B(-3, 3.0f, -4.9f, 3.4f, 0.2f, 2.2f, roofC);
-    addSignText(b, "HOME", W(-3, 3.6f, -5.98f), 0.10f, 3, plate);
 
     // ---- Terrace railing ----
     B(-4, 4.25f, -6.1f, 12.2f, 0.1f, 0.1f, metal);
