@@ -379,13 +379,13 @@ void UI::drawControls(const Input& in, const Hud& hud, bool cutscene) {
         } else if (cutscene) {
             label = "SKIP";
         } else if (b == BTN_ACTION) {
-            label = (hud.driving || hud.inside) ? "EXIT" : ((hud.nearCar || hud.placeNear >= 0) ? "ENTER" : "USE");
+            label = hud.driving ? "EXIT" : ((hud.nearCar || hud.placeNear >= 0) ? "ENTER" : "USE");
         } else if (b == BTN_JUMP) {
             label = hud.driving ? "BRAKE" : "JUMP";
         } else {
             label = hud.driving ? "BOOST" : "RUN";
         }
-        bool lit = in.down(b) || (b == BTN_ACTION && hud.inside) || (b == BTN_ACTION && (hud.nearCar || hud.placeNear >= 0) && !hud.driving && !cutscene);
+        bool lit = in.down(b) || (b == BTN_ACTION && (hud.nearCar || hud.placeNear >= 0) && !hud.driving && !cutscene);
         circle(bx, by, br, {1, 1, 1, in.down(b) ? 0.40f : 0.14f});
         ring(bx, by, br * 0.93f, br, lit ? Col{1.0f, 0.85f, 0.3f, 0.95f} : Col{1, 1, 1, 0.5f});
 
@@ -478,9 +478,6 @@ void UI::drawPlacePanel(const Hud& hud) {
         y += 11.0f * S_;
     }
 
-    if (hud.placeMsg && hud.placeMsg[0]) {
-        text(px + pad, py + ph - pad - 7.0f * S_, hud.placeMsg, S_, {0.4f, 1.0f, 0.5f, 1.0f});
-    }
     std::string hint = "ACTION: CLOSE";
     text(px + pw - pad - textW(hint, S_), py + ph - pad - 7.0f * S_, hint, S_, {1.0f, 0.85f, 0.3f, 1.0f});
 }
@@ -565,7 +562,7 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
     bool cut = story.inCutscene();
 
     begin();
-    if (!cut && !hud.inside) drawMinimap(story, hud);
+    if (!cut) drawMinimap(story, hud);
     drawControls(in, hud, cut);
     if (!cut) drawPanels(story, hud);
     drawDialogue(story, cut);
@@ -607,6 +604,5 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
                                   : Col{1.0f, 0.3f, 0.25f, 0.95f};
         textShadow(0.012f * H_, H_ - 0.012f * H_ - 7.0f * fs, fb, fs, fc);
     }
-    if (hud.fade > 0.001f) rect(0, 0, W_, H_, {0, 0, 0, hud.fade});    // rest ke waqt screen kaali
     end();
 }

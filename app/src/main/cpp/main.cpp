@@ -59,36 +59,28 @@ struct Game {
     std::string savePath() const {
         return std::string(app->activity->internalDataPath) + "/save.txt";
     }
-
+    
     void saveGame() {
         FILE* f = std::fopen(savePath().c_str(), "w");
         if (!f) return;
-        std::fprintf(f, "%d %d %.3f %.2f %.2f %d\n", story.missionIndex(), story.stepIndex(),
-                     world.hours(), player.pos().x, player.pos().z, inside ? 1 : 0);
+        std::fprintf(f, "%d %d %.3f %.2f %.2f\n", story.missionIndex(), story.stepIndex(),
+                     world.hours(), player.pos().x, player.pos().z);
         std::fclose(f);
-    }
-
+    } 
     void autoSave() { if (ready) saveGame(); }
 
     void loadGame() {
         FILE* f = std::fopen(savePath().c_str(), "r");
         if (!f) return;
-        int m = 0, s = 0, ins = 0;
+        int m = 0, s = 0;
         float h = 12.0f, x = 0.0f, z = 0.0f;
-        int n = std::fscanf(f, "%d %d %f %f %f %d", &m, &s, &h, &x, &z, &ins);
+        int n = std::fscanf(f, "%d %d %f %f %f", &m, &s, &h, &x, &z);
         std::fclose(f);
         if (n < 5) return;
 
         story.restore(m, s);
         world.setHours(h);
-        if (n >= 6 && ins) {
-            inside = true;                         // ghar ke andar band hua tha: andar hi khulega
-            x = std::max(-HomeInterior::kHalfX + 0.6f, std::min(HomeInterior::kHalfX - 0.6f, x));
-            z = std::max(-HomeInterior::kHalfZ + 0.6f, std::min(HomeInterior::kHalfZ - 0.6f, z));
-            player.teleport(Vec3(x, HomeInterior::kFloorY, z));
-        } else {
-            player.teleport(Vec3(x, world.groundHeight(x, z), z));
-        }
+        player.teleport(Vec3(x, world.groundHeight(x, z), z));
         camera.snapTo(player.pos());
     }
 
@@ -154,14 +146,10 @@ struct Game {
     void ensureInit() {
         if (ready) return;
         world.init();
-        interior.init();    
         markers.init(world.places());
         auto gfn = [this](float x, float z) { return world.groundHeight(x, z); };
-        auto pfn = [this](float x, float z) {
-            return inside ? HomeInterior::kFloorY : world.groundHeight(x, z);
-        };
-        player.groundFn = pfn;
-        camera.groundFn = pfn;
+        player.groundFn = gfn;
+        camera.groundFn = gfn;
         for (int i = 0; i < kCars; i++) cars[i].groundFn = gfn;        
         player.init(Vec3(0, 0, 0));                 // chaurahe ke beech
         player.worldHalfSize = world.halfSize() - 1.0f;
@@ -207,14 +195,6 @@ struct Game {
         sc.carCount = kCars;
         story.update(dt, sc);
 
-                // Rest (neend) ka timer + panel ka sandesh
-        if (placeMsgT > 0.0f) placeMsgT -= dt;
-        if (sleepT >= 0.0f) {
-            sleepT += dt;
-            if (!sleepApplied && sleepT >= 0.7f) { world.setHours(6.0f); sleepApplied = true; }
-            if (sleepT >= 1.6f) sleepT = -1.0f;
-        }
-
         bool storyCut = story.inCutscene();
         bool closedThisFrame = false;
         if (openPlace >= 0 && input.pressed(BTN_ACTION)) {       // Action se panel band
@@ -222,14 +202,7 @@ struct Game {
             closedThisFrame = true;
         }
 
-        // Panel ke vikalp: JUMP (A) aur RUN (B) button
-        if (openPlace >= 0) {
-            const char* pn = world.places()[openPlace].name;
-            if (input.pressed(BTN_JUMP)) onPlaceAction(pn, 0);
-            if (input.pressed(BTN_SPRINT)) onPlaceAction(pn, 1);
-        }
-
-        bool cut = storyCut || openPlace >= 0 || closedThisFrame || sleepT >= 0.0f;
+        bool cut = storyCut || openPlace >= 0 || closedThisFrame;
         
 
         Vec3 rp;
@@ -255,11 +228,9 @@ struct Game {
             }
         }
 
-        // Action: ghar se nikalo, ya gaadi me baitho/utro, ya jagah me jao
+        // Action: gaadi me baitho/utro, ya jagah ka panel kholo
         if (!cut && input.pressed(BTN_ACTION)) {
-            if (inside) {
-                exitHome();
-            } else if (drivingCar >= 0) {
+            if (drivingCar >= 0) {
                 player.teleport(cars[drivingCar].exitPoint());
                 drivingCar = -1;
             } else {
@@ -270,10 +241,7 @@ struct Game {
                     if (d < bestD) { bestD = d; best = i; }
                 }
                 if (best >= 0) drivingCar = best;
-                else if (nearPlace >= 0) {
-                    if (isHomePlace(nearPlace)) enterHome();
-                    else openPlace = nearPlace;
-                }
+                else if (nearPlace >= 0) openPlace = nearPlace;
             }
         }
         
@@ -293,7 +261,7 @@ struct Game {
                     camera.setYaw(camera.yaw() + wrapPi(target - camera.yaw()) * (1.0f - std::exp(-2.0f * dt)));
                 }
             } else {
-                player.update(dt, input, camera, inside ? interior.collision() : world.collision());
+                player.update(dt, input, camera, world.collision());
             }
         }
 
@@ -364,38 +332,33 @@ struct Game {
         npcs.enforceBounds();
     }
 
-         void render() {
+    void render() {
         renderer.beginFrame();
         int gen = renderer.contextGeneration();
         if (shaders.ensure(gen)) {
             ensureInit();
             Mat4 vp = camera.viewProj(renderer.aspect());
 
-            if (inside) {
-                interior.draw(shaders, vp, camera.eye(), gen);
-                player.draw(shaders, vp, gen);
-            } else {
-                lights.apply(shaders, hudPos, world.nightFactor());
-                world.draw(shaders, camera, renderer.aspect(), gen);
+            lights.apply(shaders, hudPos, world.nightFactor());
+            world.draw(shaders, camera, renderer.aspect(), gen);
 
-                ViewFrustum fr;
-                fr.set(vp);
-                for (int i = 0; i < kCars; i++) {
-                    if (i == drivingCar ||
-                        fr.visible(cars[i].pos() + Vec3(0.0f, 1.0f, 0.0f), 3.5f, camera.eye(), 110.0f))
-                        cars[i].draw(shaders, vp, gen);
-                }
-                Vec3 camFwd = normalize(camera.focus() - camera.eye());
-                npcs.draw(shaders, vp, camera.eye(), camFwd, gen);
-                if (drivingCar < 0) player.draw(shaders, vp, gen);
-                lights.draw(shaders, vp, camera.eye(), camFwd, gen, world.nightFactor(),
-                            world.lastAmbient(), world.lastSunColor());
-                signals.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),
-                             (float)lights.activeCount());
-                markers.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),
-                             (float)lights.activeCount());
-                story.drawMarker(shaders, vp, gen);
+            ViewFrustum fr;
+            fr.set(vp);
+            for (int i = 0; i < kCars; i++) {
+                if (i == drivingCar ||
+                    fr.visible(cars[i].pos() + Vec3(0.0f, 1.0f, 0.0f), 3.5f, camera.eye(), 110.0f))
+                    cars[i].draw(shaders, vp, gen);
             }
+            Vec3 camFwd = normalize(camera.focus() - camera.eye());
+            npcs.draw(shaders, vp, camera.eye(), camFwd, gen);
+            if (drivingCar < 0) player.draw(shaders, vp, gen);
+            lights.draw(shaders, vp, camera.eye(), camFwd, gen, world.nightFactor(),
+                        world.lastAmbient(), world.lastSunColor());
+            signals.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),
+                         (float)lights.activeCount());
+            markers.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),
+                         (float)lights.activeCount());
+            story.drawMarker(shaders, vp, gen);
 
             fpsFrames++;
             {
@@ -419,9 +382,6 @@ struct Game {
             hud.places = &world.places();
             hud.placeNear = nearPlace;
             hud.placeOpen = openPlace;
-            hud.fade = fadeValue();
-            hud.placeMsg = placeMsgT > 0.0f ? placeMsg.c_str() : "";
-            hud.inside = inside;
             ui.draw(renderer, input, story, hud);
         }
         renderer.endFrame();

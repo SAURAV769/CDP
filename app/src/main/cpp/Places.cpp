@@ -891,8 +891,6 @@ void placeStyle(const char* name, char& icon, Vec3& color) {
 }
 
 PlaceMenu placeMenu(const char* name) {
-    if (!std::strcmp(name, "HOME"))
-        return {"Home. Rest here or save your progress.", "SAVE", "Save your game", "REST", "Sleep until morning (6:00)"};
     if (!std::strcmp(name, "POLICE STATION"))
         return {"Police Station. Wanted level and police missions will be here. Coming soon.", "", "", "", ""};
     if (!std::strcmp(name, "HOSPITAL"))
