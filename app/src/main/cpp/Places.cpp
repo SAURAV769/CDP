@@ -662,9 +662,6 @@ void buildGunStore2(MeshBuilder& b, Collision& col, float px, float pz, float gy
 // Player ka ghar: aadhunik villa. Muh -X (paschim) ki taraf. Neeche ki manzil andar se khokhli.
 // ---------------------------------------------------------------------------
 
-static HomeBounds g_homeBounds;
-const HomeBounds& homeBounds() { return g_homeBounds; }
-
 void buildPlayerHome(MeshBuilder& b, MeshBuilder& ind, Collision& col, float px, float pz, float gy,
                      std::vector<Place>& places) {
     const Vec3 wall(0.93f, 0.90f, 0.84f);
@@ -740,6 +737,7 @@ void buildPlayerHome(MeshBuilder& b, MeshBuilder& ind, Collision& col, float px,
     C(-4.0f, -17.8f, 12.0f, 3.4f, 0.4f);
     C(-9.8f, -12.0f, 0.4f, 3.4f, 12.0f);
     C(1.8f, -12.0f, 0.4f, 3.4f, 12.0f);
+    col.addBox(W(-4.0f, 3.1f, -12.0f), 12.0f, 0.3f, 12.0f);       // andar ki chhat (sirf camera ko rokti hai)
 
     // ---- Upar ki manzil (abhi band, sirf bahar se): lx -10..-1, lz -17..-8.5, 3.0 m ----
     B(-5.5f, 4.9f, -12.75f, 9.0f, 3.0f, 8.5f, white);
@@ -865,15 +863,6 @@ void buildPlayerHome(MeshBuilder& b, MeshBuilder& ind, Collision& col, float px,
     // ---- Deewar ki tasveerein (peeche) ----
     I(-4.0f, 1.9f, -17.57f, 0.9f, 0.6f, 0.04f, Vec3(0.80f, 0.50f, 0.20f));
     I(-5.2f, 2.0f, -17.57f, 0.6f, 0.8f, 0.04f, Vec3(0.20f, 0.50f, 0.70f));
-
-    // Ghar ke andar ki jagah (camera ko kamre ke andar rakhne ke liye)
-    g_homeBounds.minX = px + 6.4f;
-    g_homeBounds.maxX = px + 17.6f;
-    g_homeBounds.minZ = pz - 9.6f;
-    g_homeBounds.maxZ = pz + 1.6f;
-    g_homeBounds.floorY = gy;
-    g_homeBounds.ceilY = gy + 3.1f;
-    g_homeBounds.valid = true;
 
     places.push_back({"HOME", W(-3, 0, -3.5f), 4.0f});
 }

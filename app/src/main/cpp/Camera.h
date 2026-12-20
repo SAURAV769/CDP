@@ -1,6 +1,7 @@
 #pragma once
 #include "Math.h"
 #include <functional>
+#include "Collision.h"
 
 class Input;
 
@@ -38,6 +39,7 @@ public:
     float nearZ = 0.3f, farZ = 200.0f;
     bool  invertY = false;
     std::function<float(float, float)> groundFn;   // camera zameen ke andar na ghuse
+    const Collision* collision = nullptr;           // camera deewar ke andar na ghuse
     
 
 private:

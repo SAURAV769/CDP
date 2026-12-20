@@ -1,6 +1,7 @@
 #include "Collision.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 void Collision::addBox(Vec3 base, float w, float h, float d) {
     AABB b;
@@ -44,4 +45,43 @@ bool Collision::resolveCircle(Vec3& p, float r, float height) const {
         }
     }
     return hit;
+}
+
+Vec3 Collision::clipSegment(Vec3 from, Vec3 to, float margin) const {
+    Vec3 d = to - from;
+    float tBest = 1.0f;
+
+    const float o[3] = {from.x, from.y, from.z};
+    const float dir[3] = {d.x, d.y, d.z};
+
+    for (const AABB& b : boxes_) {
+        // Chhoti cheezein (khambe, ped, kursi) camera ko nahi rokti
+        if ((b.mx.x - b.mn.x) < 1.0f && (b.mx.z - b.mn.z) < 1.0f) continue;
+
+        const float mn[3] = {b.mn.x - margin, b.mn.y - margin, b.mn.z - margin};
+        const float mx[3] = {b.mx.x + margin, b.mx.y + margin, b.mx.z + margin};
+
+        // Agar start pehle se box ke andar hai (jaise player deewar se chipka) to ignore
+        bool startInside = true;
+        for (int i = 0; i < 3; i++)
+            if (o[i] < mn[i] || o[i] > mx[i]) { startInside = false; break; }
+        if (startInside) continue;
+
+        float t0 = 0.0f, t1 = tBest;
+        bool hit = true;
+        for (int i = 0; i < 3; i++) {
+            if (std::fabs(dir[i]) < 1e-6f) {
+                if (o[i] < mn[i] || o[i] > mx[i]) { hit = false; break; }
+            } else {
+                float ta = (mn[i] - o[i]) / dir[i];
+                float tb = (mx[i] - o[i]) / dir[i];
+                if (ta > tb) std::swap(ta, tb);
+                if (ta > t0) t0 = ta;
+                if (tb < t1) t1 = tb;
+                if (t0 > t1) { hit = false; break; }
+            }
+        }
+        if (hit && t0 < tBest) tBest = t0;
+    }
+    return from + d * (tBest < 0.0f ? 0.0f : tBest);
 }

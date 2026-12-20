@@ -1,3 +1,9 @@
 git add .
 git commit -m "updates Building"
 git push
+
+  Ek bug dikha (abhi touch nahi kiya): app/src/main/cpp/Camera.cpp:21-24
+  mein Camera::focus() abhi if (ovr_) return ovrEye_; kar raha hai
+  (pehle eye() mein ovrFocus_ aur focus() mein ovrEye_ aapas mein ulte
+  likhe the). Ab naya eye() ovrEye_ return karta hai, to cutscene mein
+  eye() aur focus() dono same point ho jayenge.

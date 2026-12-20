@@ -54,7 +54,6 @@ struct Game {
     std::string placeMsg;
     float placeMsgT = 0.0f;
     bool inside = false;             // ghar ke andar hai?
-    float camIn = 0.0f;              // 0 = camera bahar jaisa, 1 = ghar ke kamre ke andar bandha
     
     std::string savePath() const {
         return std::string(app->activity->internalDataPath) + "/save.txt";
@@ -116,6 +115,7 @@ struct Game {
         auto gfn = [this](float x, float z) { return world.groundHeight(x, z); };
         player.groundFn = gfn;
         camera.groundFn = gfn;
+        camera.collision = &world.collision();
         for (int i = 0; i < kCars; i++) cars[i].groundFn = gfn;        
         player.init(Vec3(0, 0, 0));                 // chaurahe ke beech
         player.worldHalfSize = world.halfSize() - 1.0f;
@@ -212,10 +212,6 @@ struct Game {
         }
         
         bool driving = drivingCar >= 0;
-        const HomeBounds& hb = homeBounds();
-        bool inHouse = hb.valid && !driving &&
-                       player.pos().x > hb.minX && player.pos().x < hb.maxX &&
-                       player.pos().z > hb.minZ && player.pos().z < hb.maxZ;     
 
         camera.update(dt, input);
 
@@ -238,25 +234,14 @@ struct Game {
         Vec3 focus = driving ? cars[drivingCar].pos() : player.pos();
         if (driving) player.teleport(focus);
         camera.setTarget(focus);
-        camera.distance += ((inHouse ? 3.0f : (driving ? 9.0f : 6.5f)) - camera.distance) * (1.0f - std::exp(-4.0f * dt));
+        camera.distance += ((driving ? 9.0f : 6.5f) - camera.distance) * (1.0f - std::exp(-4.0f * dt));
 
         // Cutscene camera
         Vec3 ce, cf;
         if (story.cutsceneCamera(ce, cf)) camera.setOverride(ce, cf);
         else camera.clearOverride();
         
-        camIn += ((inHouse ? 1.0f : 0.0f) - camIn) * (1.0f - std::exp(-6.0f * dt));
-       /*if (camIn > 0.02f && !storyCut) {             // ghar ke andar camera kamre me hi rahe
-            camera.clearOverride();
-            Vec3 e0 = camera.eye(), f = camera.focus();
-            Vec3 e1 = e0;
-            e1.x = std::max(hb.minX + 0.4f, std::min(hb.maxX - 0.4f, e1.x));
-            e1.z = std::max(hb.minZ + 0.4f, std::min(hb.maxZ - 0.4f, e1.z));
-            e1.y = std::max(hb.floorY + 0.5f, std::min(hb.ceilY - 0.3f, e1.y));
-            camera.setOverride(e0 + (e1 - e0) * camIn, f);
-        } */
-
-
+        
         hudPos = focus;
         nearCar = false;
         if (!driving && !cut) {

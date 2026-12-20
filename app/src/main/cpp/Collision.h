@@ -18,6 +18,10 @@ public:
     // p = player ke paon ki position. True aaye to kisi se takraya.
     bool resolveCircle(Vec3& p, float radius, float height) const;
 
+    // Camera ke liye: from (player ka sir) se to (camera) tak jao, aur pehli deewar par ruk jao.
+    // Chhoti cheezein (khambe, ped, kursi) ignore. Wapas: from se to ki taraf ka sabse door ka bina-takkar wala point.
+    Vec3 clipSegment(Vec3 from, Vec3 to, float margin) const;
+
     const std::vector<AABB>& boxes() const { return boxes_; }
 
 private:
