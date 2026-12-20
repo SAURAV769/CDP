@@ -339,6 +339,9 @@ void UI::drawMinimap(const Story& story, const Hud& hud) {
     std::snprintf(clk, sizeof(clk), "%02d:%02d", hh, mm);
     std::string cs2 = clk;
     textShadow(mx0 + size - textW(cs2, S_), my0 + size + 0.012f * h, cs2, S_, {1, 1, 1, 0.9f});
+    std::string cashS = "$" + std::to_string(hud.cash);
+    textShadow(mx0 + size - textW(cashS, S_), my0 + size + 0.012f * h + 10.0f * S_, cashS, S_,
+               {0.4f, 1.0f, 0.5f, 0.95f});
 }
 
 // ---------------------------------------------------------------------------
@@ -450,7 +453,8 @@ void UI::drawPlacePanel(const Hud& hud) {
     PlaceMenu pm = placeMenu(pl.name);
 
     rect(0, 0, W_, H_, {0, 0, 0, 0.45f});                        // peeche andhera
-    float pw = 0.56f * W_, ph = 0.46f * H_;
+    float pw = 0.56f * W_;
+    float ph = (sameStr(pl.name, "CAR STORE") ? 0.62f : 0.46f) * H_;
     float px = (W_ - pw) * 0.5f, py = (H_ - ph) * 0.5f;
     rect(px, py, pw, ph, {0.05f, 0.06f, 0.09f, 0.94f});
     rect(px, py, pw, 0.012f * H_, {pc.x, pc.y, pc.z, 1.0f});
@@ -476,6 +480,32 @@ void UI::drawPlacePanel(const Hud& hud) {
     if (pm.labelB[0]) {
         text(px + pad, y, std::string("[") + pm.labelB + "]  " + pm.descB, S_, {0.6f, 0.95f, 1.0f, 1.0f});
         y += 11.0f * S_;
+    }
+
+    if (sameStr(pl.name, "CAR STORE")) {
+        y += 4.0f * S_;
+        std::string nm = std::string("CAR ") + std::to_string(hud.shopSel + 1) + "/3:  " + hud.shopName +
+                         "   $" + std::to_string(hud.shopPrice);
+        textShadow(px + pad, y, nm, S_ + 1, {1.0f, 0.85f, 0.30f, 1.0f});
+        y += 12.0f * (S_ + 1);
+
+        float bx = px + pad + 36.0f * S_;
+        float bw2 = 0.22f * pw;
+        float bh2 = 5.0f * S_;
+        auto statBar = [&](const char* label, float v) {
+            text(px + pad, y, label, S_, {1, 1, 1, 1});
+            rect(bx - 2, y - 2, bw2 + 4, bh2 + 4, {0, 0, 0, 0.6f});
+            rect(bx, y, bw2 * std::max(0.05f, std::min(1.0f, v)), bh2, {0.4f, 0.8f, 1.0f, 1.0f});
+            y += 9.0f * S_;
+        };
+        statBar("SPEED", hud.shopSpeed);
+        statBar("ACCEL", hud.shopAccel);
+
+        std::string cs = "YOUR CASH: $" + std::to_string(hud.cash) + (hud.shopOwned ? "     (OWNED)" : "");
+        text(px + pad, y + 2.0f * S_, cs, S_, {0.4f, 1.0f, 0.5f, 1.0f});
+    }
+    if (hud.shopMsg && hud.shopMsg[0]) {
+        text(px + pad, py + ph - pad - 7.0f * S_, hud.shopMsg, S_, {1.0f, 0.90f, 0.40f, 1.0f});
     }
 
     std::string hint = "ACTION: CLOSE";

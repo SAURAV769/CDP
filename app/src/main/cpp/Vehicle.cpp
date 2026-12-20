@@ -285,3 +285,9 @@ float Vehicle::impactOn(Vec3 p, float radius) const {
     }
     return 0.0f;
 }
+
+void Vehicle::recolor(Vec3 color) {
+    body_.release();             // purane GL buffers hatao (agar bane hon)
+    wheel_.release();
+    buildMeshes(color);
+}

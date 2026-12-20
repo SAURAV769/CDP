@@ -21,7 +21,6 @@
 #include "UI.h"
 #include "StreetLight.h"
 #include "TrafficSignal.h"
-#include "PlaceMarker.h"
 
 
 using Clock = std::chrono::steady_clock;
@@ -31,6 +30,20 @@ static float wrapPi(float a) {
     while (a < -PI) a += 2.0f * PI;
     return a;
 }
+
+struct CarOpt {
+    const char* name;
+    Vec3 color;
+    int price;
+    float maxSpeed;
+    float accel;
+};
+static const CarOpt kCarOpts[3] = {
+    {"RED SPORT",    Vec3(0.90f, 0.12f, 0.15f), 3000, 34.0f, 18.0f},
+    {"YELLOW CAB",   Vec3(0.98f, 0.82f, 0.15f), 1500, 28.0f, 14.0f},
+    {"TEAL COMPACT", Vec3(0.10f, 0.75f, 0.80f), 2000, 25.0f, 16.0f},
+};
+static const int kMyCar = 5;      // jo gaadi khareedne par badalti hai (khadi gaadiyon me se aakhri wali)
 
 
 struct Game {
@@ -46,7 +59,6 @@ struct Game {
     UI ui;
     StreetLights lights;
     TrafficSignals signals; 
-    PlaceMarkers markers;
     int openPlace = -1;     // jis jagah ka panel khula hai
     int nearPlace = -1;     // jis jagah ke darwaze par player hai  
     float sleepT = -1.0f;            // >= 0 jab rest chal raha hai
@@ -55,6 +67,12 @@ struct Game {
     float placeMsgT = 0.0f;
     bool inside = false;             // ghar ke andar hai?
     float health = 100.0f;
+    int cash = 250000;
+    int ownedType = -1;               // khareedi hui gaadi (0, 1, 2), -1 = abhi koi nahi
+    int carSel = 0;                   // car store me abhi kaun si dikh rahi hai
+    std::string shopMsg;
+    float shopMsgT = 0.0f;
+    int lastMissionIdx = 0;
     bool dead = false;
     float deadT = 0.0f;
     float hurtCd = 0.0f;         // ek hi gaadi se baar baar chot na lage
@@ -69,29 +87,69 @@ struct Game {
     void saveGame() {
         FILE* f = std::fopen(savePath().c_str(), "w");
         if (!f) return;
-        std::fprintf(f, "%d %d %.3f %.2f %.2f\n", story.missionIndex(), story.stepIndex(),
-                     world.hours(), player.pos().x, player.pos().z);
+        std::fprintf(f, "%d %d %.3f %.2f %.2f %d %d\n", story.missionIndex(), story.stepIndex(),
+                     world.hours(), player.pos().x, player.pos().z, cash, ownedType);
         std::fclose(f);
-    } 
+    }
     void autoSave() { if (ready) saveGame(); }
 
     void loadGame() {
         FILE* f = std::fopen(savePath().c_str(), "r");
         if (!f) return;
-        int m = 0, s = 0;
+        int m = 0, s = 0, c = 2500, own = -1;
         float h = 12.0f, x = 0.0f, z = 0.0f;
-        int n = std::fscanf(f, "%d %d %f %f %f", &m, &s, &h, &x, &z);
+        int n = std::fscanf(f, "%d %d %f %f %f %d %d", &m, &s, &h, &x, &z, &c, &own);
         std::fclose(f);
         if (n < 5) return;
 
         story.restore(m, s);
         world.setHours(h);
+        if (n >= 7) {
+            cash = c;
+            ownedType = (own >= 0 && own < 3) ? own : -1;
+            applyOwnedCar();
+        }
         player.teleport(Vec3(x, world.groundHeight(x, z), z));
         camera.snapTo(player.pos());
     }
 
     bool isHomePlace(int i) {
         return i >= 0 && i < (int)world.places().size() && !std::strcmp(world.places()[i].name, "HOME");
+    }
+
+    Vec3 carSpawn() const { return Vec3(83.5f, 0.0f, -64.5f); }       // car store ke saamne parking
+
+    void applyOwnedCar() {
+        if (ownedType < 0) return;
+        const CarOpt& o = kCarOpts[ownedType];
+        Vehicle& v = cars[kMyCar];
+        v.recolor(o.color);
+        v.maxSpeed = o.maxSpeed;
+        v.accel = o.accel;
+        v.setPose(carSpawn(), 0.0f, 0.0f, 0.0f, 0.0f);
+    }
+
+    void buyCar() {
+        const CarOpt& o = kCarOpts[carSel];
+        if (ownedType == carSel) {
+            shopMsg = "YOU ALREADY OWN THIS CAR";
+        } else if (cash < o.price) {
+            shopMsg = "NOT ENOUGH CASH";
+        } else {
+            cash -= o.price;
+            ownedType = carSel;
+            applyOwnedCar();
+            shopMsg = "PURCHASED! YOUR CAR IS PARKED OUTSIDE";
+            saveGame();
+        }
+        shopMsgT = 3.0f;
+    }
+
+    void onPlaceAction(const char* name, int slot) {
+        if (!std::strcmp(name, "CAR STORE")) {
+            if (slot == 0) carSel = (carSel + 1) % 3;
+            else buyCar();
+        }
     }
 
     Vec3 hospitalSpawn() {
@@ -155,7 +213,6 @@ struct Game {
     void ensureInit() {
         if (ready) return;
         world.init();
-        markers.init(world.places());
         auto gfn = [this](float x, float z) { return world.groundHeight(x, z); };
         player.groundFn = gfn;
         camera.groundFn = gfn;
@@ -186,7 +243,8 @@ struct Game {
      //   world.paused = true;        // TEST: samay yahin ruka rahe
         
         camera.snapTo(player.pos());
-        loadGame();    
+        loadGame();
+        lastMissionIdx = story.missionIndex();      // restore ki hui missions ka inaam dobara na mile
         ready = true;
     }
 
@@ -205,11 +263,28 @@ struct Game {
         sc.carCount = kCars;
         story.update(dt, sc);
 
+        if (shopMsgT > 0.0f) shopMsgT -= dt;
+
+        // Mission poora hone par inaam
+        int mi = story.missionIndex();
+        if (mi > lastMissionIdx) {
+            cash += (mi - lastMissionIdx) * 1000;
+            lastMissionIdx = mi;
+            saveGame();
+        }
+
         bool storyCut = story.inCutscene();
         bool closedThisFrame = false;
         if (openPlace >= 0 && input.pressed(BTN_ACTION)) {       // Action se panel band
             openPlace = -1;
             closedThisFrame = true;
+        }
+
+        // Panel ke vikalp: JUMP (A) aur RUN (B) button
+        if (openPlace >= 0) {
+            const char* pn = world.places()[openPlace].name;
+            if (input.pressed(BTN_JUMP)) onPlaceAction(pn, 0);
+            if (input.pressed(BTN_SPRINT)) onPlaceAction(pn, 1);
         }
 
         bool cut = storyCut || openPlace >= 0 || closedThisFrame || dead;
@@ -295,7 +370,6 @@ struct Game {
         world.update(dt);
         npcs.update(dt);
         lights.update(dt, camera.eye());
-        markers.update(dt);
         signals.update(dt);                
         npcs.setCollision(&world.collision());
         
@@ -384,8 +458,6 @@ struct Game {
                         world.lastAmbient(), world.lastSunColor());
             signals.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),
                          (float)lights.activeCount());
-            markers.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),
-                         (float)lights.activeCount());
             story.drawMarker(shaders, vp, gen);
 
             fpsFrames++;
@@ -415,6 +487,14 @@ struct Game {
             hud.deadT = deadT;
             hud.hurt = std::max(0.0f, hurtFlash);
             hud.fade = fadeValue();
+            hud.cash = cash;
+            hud.shopSel = carSel;
+            hud.shopName = kCarOpts[carSel].name;
+            hud.shopPrice = kCarOpts[carSel].price;
+            hud.shopSpeed = (kCarOpts[carSel].maxSpeed - 20.0f) / 16.0f;
+            hud.shopAccel = (kCarOpts[carSel].accel - 10.0f) / 10.0f;
+            hud.shopOwned = (ownedType == carSel);
+            hud.shopMsg = shopMsgT > 0.0f ? shopMsg.c_str() : "";
             ui.draw(renderer, input, story, hud);
         }
         renderer.endFrame();

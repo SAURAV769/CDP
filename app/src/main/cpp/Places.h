@@ -27,13 +27,24 @@ void buildPoliceStation(MeshBuilder& b, Collision& col, float cx, float cz,
 void buildHospital(MeshBuilder& b, Collision& col, float cx, float cz,
                    std::vector<Place>& places);
                    
+// Dukaan ka karmchari (store malik, helper, customer, salesman)
+struct StaffSpec {
+    Vec3 pos;
+    float yaw = 0.0f;
+    int variant = 0;               // kapde/rang (0 se 5)
+    bool indoor = false;           // andar ki roshni me draw ho
+    bool lookAtPlayer = false;     // paas aane par player ki taraf dekhe
+    bool patrol = false;           // pos se patrolTo tak tahalta hai
+    Vec3 patrolTo;
+};
+
 // Car Store: block (cx, cz) ke beech. Shoroom +Z (dakshin) ki taraf khula hai.
 void buildCarStore(MeshBuilder& b, Collision& col, float cx, float cz,
-                   std::vector<Place>& places);    
-    
-// Health & Supply Store: block (cx, cz) ke beech. Dukaan ka muh +Z (dakshin) ki taraf.
-void buildHealthSupply(MeshBuilder& b, Collision& col, float cx, float cz,
-                       std::vector<Place>& places);
+                   std::vector<Place>& places, std::vector<StaffSpec>& staff);
+
+// Health & Supply Store: andar se khokhli, saamne darwaza. ind = andar ki cheezein (andar ki roshni me).
+void buildHealthSupply(MeshBuilder& b, MeshBuilder& ind, Collision& col, float cx, float cz,
+                       std::vector<Place>& places, std::vector<StaffSpec>& staff);
                        
 // Gun Store 1: block (cx, cz) ke beech. Dukaan ka muh -Z (uttar) ki taraf.
 void buildGunStore1(MeshBuilder& b, Collision& col, float cx, float cz,

@@ -25,6 +25,7 @@ public:
     // Takkar ka asar: paidal ko lagi chot (speed) aur gaadi ki apni takkar
     float impactOn(Vec3 p, float radius) const;       // p par khada paidal is gaadi se takra raha hai? to gaadi ki speed
     float takeImpact() { float v = impact_; impact_ = 0.0f; return v; }
+    void recolor(Vec3 color);        // gaadi ka rang badlo (car store me khareedne par)
         // Gaadi-gaadi takkar: dono ko alag karta hai aur speed badalta hai. True = takrayi.
     bool collideWith(Vehicle& other);
     // Paidal circle (player) ko gaadi se bahar dhakelta hai. True = hilaya.

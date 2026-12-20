@@ -278,7 +278,7 @@ static void addCarModel(MeshBuilder& b, Collision& col, Vec3 p, Vec3 color, bool
 }
 
 void buildCarStore(MeshBuilder& b, Collision& col, float cx, float cz,
-                   std::vector<Place>& places) {
+                   std::vector<Place>& places, std::vector<StaffSpec>& staff) {
     const Vec3 white(0.90f, 0.91f, 0.94f);
     const Vec3 wall(0.82f, 0.83f, 0.87f);
     const Vec3 dark(0.12f, 0.12f, 0.15f);
@@ -362,6 +362,13 @@ void buildCarStore(MeshBuilder& b, Collision& col, float cx, float cz,
     b.addBox(W(12.5f, 9.4f, 13.5f), Vec3(8.0f, 2.6f, 0.4f), dark);
     addSignText(b, "CARS", W(12.5f, 9.4f, 13.71f), 0.28f, 0, orange);
     col.addBox(W(12.5f, 0, 13.5f), 0.7f, 9.0f, 0.7f);
+
+    StaffSpec sm;                                  // salesman shoroom me
+    sm.pos = W(-6.0f, 0.03f, -3.2f);
+    sm.yaw = 0.0f;
+    sm.variant = 3;
+    sm.lookAtPlayer = true;
+    staff.push_back(sm);
 
     places.push_back({"CAR STORE", W(-3, 0, 1.0f), 6.0f});
 }
@@ -884,7 +891,8 @@ PlaceMenu placeMenu(const char* name) {
     if (!std::strcmp(name, "HOSPITAL"))
         return {"Hospital. Heal and recover here. Coming soon.", "", "", "", ""};
     if (!std::strcmp(name, "CAR STORE"))
-        return {"Car Store. Buy and change cars here. Coming soon.", "", "", "", ""};
+        return {"Car Store. Pick a car and buy it. It will be parked outside.",
+                "NEXT", "Show next car", "BUY", "Buy the selected car"};
     if (!std::strcmp(name, "HEALTH & SUPPLY"))
         return {"Health and Supply. Buy medicine and supplies here. Coming soon.", "", "", "", ""};
     if (!std::strcmp(name, "GUN STORE"))

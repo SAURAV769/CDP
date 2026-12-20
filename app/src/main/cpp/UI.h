@@ -26,6 +26,14 @@ struct Hud {
     float deadT = 0.0f;           // maut ke baad kitne second
     float hurt = 0.0f;            // chot lagne par laal chamak (1 se 0)
     float fade = 0.0f;            // 0 = saaf, 1 = kaali screen
+    int cash = 0;
+    int shopSel = 0;                  // car store me kaun si gaadi chuni hai (0, 1, 2)
+    const char* shopName = "";
+    int shopPrice = 0;
+    float shopSpeed = 0.0f;           // 0 se 1 (bar)
+    float shopAccel = 0.0f;
+    bool shopOwned = false;
+    const char* shopMsg = "";         // "PURCHASED..." / "NOT ENOUGH CASH"
     
             
 };
