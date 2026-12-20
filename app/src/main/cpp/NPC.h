@@ -5,6 +5,7 @@
 #include "Shader.h"
 #include "Vehicle.h"
 #include "Collision.h"
+#include "Places.h"
 
 class TrafficSignals;
 
@@ -15,6 +16,11 @@ public:
     void update(float dt);
     void setCollision(const Collision* c) { world_ = c; }
     void setPlayerPos(Vec3 p) { playerPos_ = p; }
+    // Dukaan ke karmchari (store malik, helper, customer, salesman)
+    void addStaff(const std::vector<StaffSpec>& s);
+    // world.draw ke baad: bahar wale bahar ki roshni me, andar wale andar ki roshni me
+    void drawStaff(ShaderLib& shaders, const Mat4& viewProj, Vec3 camPos, int contextGeneration,
+                   Vec3 restoreAmbient, Vec3 restoreSun);
     void setSignals(const TrafficSignals* s) { signals_ = s; }
         
         // Har frame sabse aakhir me (saari takkar ke baad) chalao: koi insaan imaarat ke andar na rahe
@@ -85,6 +91,15 @@ private:
     std::vector<Car> cars_;
     std::vector<Vec3> extra_;  // khadi/player ki gaadiyon ke gol (rukavat)
     std::vector<Vec3> obst_;    
+    struct Staff {
+        StaffSpec s;
+        Vec3 pos;
+        float yaw = 0.0f;
+        float phase = 0.0f;
+        float pause = 0.0f;
+        bool toB = true;
+    };
+    std::vector<Staff> staff_;
     const Collision* world_ = nullptr;
     const TrafficSignals* signals_ = nullptr;        
     Vec3 playerPos_ = Vec3(100000.0f, 0.0f, 100000.0f);

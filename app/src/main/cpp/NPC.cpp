@@ -387,6 +387,35 @@ void NPCSystem::update(float dt) {
     // Traffic ki gaadiyon se bhi takkar
     for (const Car& c : cars_)
         checkHits(c.pos, Vec3(std::sin(c.yaw), 0.0f, std::cos(c.yaw)), c.speed);
+
+    // Karmchari: tahalna aur paas aane par player ki taraf dekhna
+    for (Staff& st : staff_) {
+        if (st.s.patrol) {
+            Vec3 tgt = st.toB ? st.s.patrolTo : st.s.pos;
+            Vec3 d = tgt - st.pos;
+            d.y = 0.0f;
+            float dist = length(d);
+            if (st.pause > 0.0f) {
+                st.pause -= dt;
+            } else if (dist < 0.1f) {
+                st.toB = !st.toB;
+                st.pause = 2.0f;                      // kinare par ruk kar saamaan dekhta hai
+            } else {
+                Vec3 dir = d * (1.0f / dist);
+                float step = std::min(dist, 0.8f * dt);
+                st.pos = st.pos + dir * step;
+                st.phase += 0.8f * dt * 2.6f;
+                st.yaw += wrapPi(std::atan2(dir.x, dir.z) - st.yaw) * (1.0f - std::exp(-8.0f * dt));
+            }
+        }
+        if (st.s.lookAtPlayer) {
+            Vec3 d = playerPos_ - st.pos;
+            d.y = 0.0f;
+            float dist = length(d);
+            if (dist < 6.0f && dist > 0.01f)
+                st.yaw += wrapPi(std::atan2(d.x, d.z) - st.yaw) * (1.0f - std::exp(-4.0f * dt));
+        }
+    }
 }
 void NPCSystem::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd, int gen) {
     auto drawMesh = [&](Mesh& m, const Mat4& model) {
@@ -519,6 +548,15 @@ bool NPCSystem::pushOutPeds(Vec3& p, float radius) {
         q.off = q.off - n * (pen * 0.4f);              // ped thoda khisakta hai
         q.pos = q.pos - n * (pen * 0.4f);
         keepOut(q);
+        moved = true;
+    }
+    for (const Staff& st : staff_) {
+        Vec3 d = p - st.pos;
+        d.y = 0.0f;
+        float dist = length(d);
+        if (dist >= minD) continue;
+        Vec3 n = (dist > 1e-3f) ? d * (1.0f / dist) : Vec3(1.0f, 0.0f, 0.0f);
+        p = p + n * (minD - dist);
         moved = true;
     }
     return moved;
@@ -660,6 +698,63 @@ float NPCSystem::vehicleHitSpeed(Vec3 p, float radius) const {
     float best = 0.0f;
     for (const Car& c : cars_) best = std::max(best, c.v.impactOn(p, radius));
     return best;
+}
+
+void NPCSystem::addStaff(const std::vector<StaffSpec>& specs) {
+    staff_.clear();
+    for (const StaffSpec& sp : specs) {
+        Staff st;
+        st.s = sp;
+        st.pos = sp.pos;
+        st.yaw = sp.yaw;
+        staff_.push_back(st);
+    }
+}
+
+void NPCSystem::drawStaff(ShaderLib& sh, const Mat4& vp, Vec3 camPos, int gen,
+                          Vec3 restoreAmbient, Vec3 restoreSun) {
+    ViewFrustum fr;
+    fr.set(vp);
+    Shader& s = sh.world;
+    s.use();
+
+    auto drawOne = [&](const Staff& st) {
+        auto dm = [&](Mesh& m, const Mat4& model) {
+            s.setMat4("uMVP", vp * model);
+            s.setMat4("uModel", model);
+            m.draw(gen);
+        };
+        Mat4 base = Mat4::translate(st.pos) * Mat4::rotateY(st.yaw);
+        dm(bodies_[st.s.variant % 6], base);
+
+        float swing = (st.s.patrol && st.pause <= 0.0f) ? std::sin(st.phase) * 0.7f : 0.0f;
+        Mesh& leg = legs_[st.s.variant & 1];
+        for (int sg = -1; sg <= 1; sg += 2) {
+            float ang = (sg < 0) ? swing : -swing;
+            Mat4 m = base * Mat4::translate(Vec3(0.14f * sg, 0, 0))
+                   * Mat4::translate(Vec3(0, 0.80f, 0)) * Mat4::rotateX(ang)
+                   * Mat4::translate(Vec3(0, -0.80f, 0));
+            dm(leg, m);
+        }
+    };
+
+    // Bahar wale (bahar ki roshni jaisi jo abhi set hai)
+    for (const Staff& st : staff_) {
+        if (st.s.indoor) continue;
+        if (!fr.visible(st.pos + Vec3(0.0f, 1.0f, 0.0f), 2.5f, camPos, 70.0f)) continue;
+        drawOne(st);
+    }
+
+    // Andar wale: andar ki garam roshni
+    s.setVec3("uAmbient", Vec3(0.85f, 0.80f, 0.72f));
+    s.setVec3("uSunColor", Vec3(0.22f, 0.20f, 0.17f));
+    for (const Staff& st : staff_) {
+        if (!st.s.indoor) continue;
+        if (!fr.visible(st.pos + Vec3(0.0f, 1.0f, 0.0f), 2.5f, camPos, 70.0f)) continue;
+        drawOne(st);
+    }
+    s.setVec3("uAmbient", restoreAmbient);
+    s.setVec3("uSunColor", restoreSun);
 }
 
 

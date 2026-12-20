@@ -399,8 +399,8 @@ static void addDeliveryVan(MeshBuilder& b, Collision& col, Vec3 p) {
     col.addBox(Vec3(p.x, p.y, p.z + 0.05f), 2.4f, 3.0f, 6.0f);
 }
 
-void buildHealthSupply(MeshBuilder& b, Collision& col, float cx, float cz,
-                       std::vector<Place>& places) {
+void buildHealthSupply(MeshBuilder& b, MeshBuilder& ind, Collision& col, float cx, float cz,
+                       std::vector<Place>& places, std::vector<StaffSpec>& staff) {
     const Vec3 white(0.93f, 0.95f, 0.94f);
     const Vec3 green(0.15f, 0.62f, 0.36f);
     const Vec3 dkGreen(0.10f, 0.45f, 0.25f);
@@ -412,19 +412,62 @@ void buildHealthSupply(MeshBuilder& b, Collision& col, float cx, float cz,
     const Vec3 metal(0.55f, 0.57f, 0.60f);
     const Vec3 crate(0.65f, 0.50f, 0.30f);
 
+    // Andar ke rang
+    const Vec3 floorC(0.84f, 0.86f, 0.85f);
+    const Vec3 stripeC(0.15f, 0.62f, 0.36f);
+    const Vec3 inWall(0.95f, 0.96f, 0.95f);
+    const Vec3 ceilC(0.97f, 0.97f, 0.98f);
+    const Vec3 sky(0.75f, 0.88f, 1.00f);
+    const Vec3 shelfC(0.80f, 0.82f, 0.85f);
+    const Vec3 counterC(0.90f, 0.92f, 0.90f);
+    const Vec3 dark(0.08f, 0.08f, 0.10f);
+    const Vec3 fridgeC(0.70f, 0.85f, 0.95f);
+    const Vec3 lampC(1.40f, 1.35f, 1.20f);
+    const Vec3 prod[5] = {
+        Vec3(0.95f, 0.35f, 0.35f), Vec3(0.30f, 0.65f, 0.95f), Vec3(0.95f, 0.85f, 0.25f),
+        Vec3(0.35f, 0.80f, 0.50f), Vec3(0.90f, 0.90f, 0.95f)
+    };
+
     auto W = [&](float lx, float y, float lz) { return Vec3(cx + lx, y, cz + lz); };
+    auto I = [&](float lx, float y, float lz, float sx, float sy, float sz, Vec3 c) {
+        ind.addBox(W(lx, y, lz), Vec3(sx, sy, sz), c);
+    };
+    auto IP = [&](float lx, float lz, float sx, float sy, float sz, Vec3 c) {   // takkar wali cheez
+        I(lx, 0.03f + sy * 0.5f, lz, sx, sy, sz, c);
+        col.addBox(W(lx, 0.0f, lz), sx, sy, sz);
+    };
+    auto QD = [&](Vec3 a, Vec3 b2, Vec3 c2, Vec3 d, Vec3 col2) {                // dono taraf se dikhe
+        ind.addQuad(a, b2, c2, d, col2);
+        ind.addQuad(d, c2, b2, a, col2);
+    };
 
-    // ---- Dukaan: x -14 se 6, z -14 se -2, ek manzil (5 m) ----
-    b.addBox(W(-4, 2.5f, -8), Vec3(20.0f, 5.0f, 12.0f), white);
-    b.addBox(W(-4, 0.2f, -8), Vec3(20.2f, 0.4f, 12.2f), dkGreen);                  // neeche ki patti
-    b.addBox(W(-4, 5.2f, -8), Vec3(21.0f, 0.4f, 13.0f), roof);
-    col.addBox(W(-4, 0, -8), 20.0f, 5.0f, 12.0f);
+    // ---- Dukaan: x -14 se 6, z -14 se -2, 5 m. Andar se khokhli, saamne darwaza (lx -5.3 se -2.7) ----
+    b.addBox(W(-9.65f, 2.5f, -2.2f), Vec3(8.7f, 5.0f, 0.4f), white);          // saamne baayein
+    b.addBox(W(1.65f, 2.5f, -2.2f), Vec3(8.7f, 5.0f, 0.4f), white);           // saamne daayein
+    b.addBox(W(-4.0f, 3.8f, -2.2f), Vec3(2.6f, 2.4f, 0.4f), white);           // darwaze ke upar
+    b.addBox(W(-4.0f, 2.5f, -13.8f), Vec3(20.0f, 5.0f, 0.4f), white);         // peeche
+    b.addBox(W(-13.8f, 2.5f, -8.0f), Vec3(0.4f, 5.0f, 12.0f), white);         // baayein
+    b.addBox(W(5.8f, 2.5f, -8.0f), Vec3(0.4f, 5.0f, 12.0f), white);           // daayein
+    b.addBox(W(-4.0f, 4.85f, -8.0f), Vec3(20.0f, 0.3f, 12.0f), white);        // chhat
+    b.addBox(W(-4.0f, 5.2f, -8.0f), Vec3(21.0f, 0.4f, 13.0f), roof);
+    b.addBox(W(-9.65f, 0.2f, -1.97f), Vec3(8.9f, 0.4f, 0.1f), dkGreen);       // neeche ki hari patti
+    b.addBox(W(1.65f, 0.2f, -1.97f), Vec3(8.9f, 0.4f, 0.1f), dkGreen);
+    b.addBox(W(-4.0f, 0.2f, -14.03f), Vec3(20.2f, 0.4f, 0.1f), dkGreen);
+    b.addBox(W(-14.03f, 0.2f, -8.0f), Vec3(0.1f, 0.4f, 12.2f), dkGreen);
+    b.addBox(W(6.03f, 0.2f, -8.0f), Vec3(0.1f, 0.4f, 12.2f), dkGreen);
 
-    // saamne: shishe aur darwaza
+    col.addBox(W(-9.65f, 0, -2.2f), 8.7f, 5.0f, 0.4f);
+    col.addBox(W(1.65f, 0, -2.2f), 8.7f, 5.0f, 0.4f);
+    col.addBox(W(-4.0f, 0, -13.8f), 20.0f, 5.0f, 0.4f);
+    col.addBox(W(-13.8f, 0, -8.0f), 0.4f, 5.0f, 12.0f);
+    col.addBox(W(5.8f, 0, -8.0f), 0.4f, 5.0f, 12.0f);
+    col.addBox(W(-4.0f, 4.7f, -8.0f), 20.0f, 0.3f, 12.0f);                    // chhat (sirf camera ko rokti hai)
+
+    // saamne: shishe (bahar ki taraf), darwaze ka frame
     const float winX[4] = {-11.2f, -7.6f, 0.0f, 3.6f};
     for (float x : winX) b.addBox(W(x, 1.7f, -1.97f), Vec3(2.8f, 2.2f, 0.06f), glass);
-    b.addBox(W(-4, 1.3f, -1.97f), Vec3(2.6f, 2.6f, 0.06f), glass);                 // darwaza
-    b.addBox(W(-4, 1.3f, -1.95f), Vec3(0.08f, 2.6f, 0.06f), white);                // beech ki patti
+    b.addBox(W(-5.35f, 1.3f, -2.0f), Vec3(0.12f, 2.6f, 0.5f), green);
+    b.addBox(W(-2.65f, 1.3f, -2.0f), Vec3(0.12f, 2.6f, 0.5f), green);
 
     // chhajja: hari-safed dhaariyan
     for (int k = 0; k < 5; k++) {
@@ -450,16 +493,14 @@ void buildHealthSupply(MeshBuilder& b, Collision& col, float cx, float cz,
     b.addBox(W(10.25f, 3.25f, -8), Vec3(8.5f, 6.5f, 12.0f), whGray);
     b.addBox(W(10.25f, 6.7f, -8), Vec3(9.0f, 0.4f, 12.4f), roof);
     col.addBox(W(10.25f, 0, -8), 8.5f, 6.5f, 12.0f);
-    b.addBox(W(10.25f, 1.7f, -1.97f), Vec3(5.0f, 3.4f, 0.08f), Vec3(0.55f, 0.60f, 0.58f));   // roller shutter
+    b.addBox(W(10.25f, 1.7f, -1.97f), Vec3(5.0f, 3.4f, 0.08f), Vec3(0.55f, 0.60f, 0.58f));
     for (int k = 0; k < 6; k++)
         b.addBox(W(10.25f, 0.6f + 0.55f * k, -1.9f), Vec3(5.0f, 0.06f, 0.06f), Vec3(0.40f, 0.44f, 0.42f));
-    b.addBox(W(10.25f, 0.1f, -1.0f), Vec3(6.0f, 0.2f, 2.0f), Vec3(0.55f, 0.55f, 0.58f));     // loading dock
-    b.addBox(W(10.25f, 5.4f, -1.94f), Vec3(4.0f, 0.5f, 0.06f), green);                       // hari patti
+    b.addBox(W(10.25f, 0.1f, -1.0f), Vec3(6.0f, 0.2f, 2.0f), Vec3(0.55f, 0.55f, 0.58f));
+    b.addBox(W(10.25f, 5.4f, -1.94f), Vec3(4.0f, 0.5f, 0.06f), green);
 
-    // ---- Saamne lot: asphalt ----
+    // ---- Saamne lot: asphalt, gaadiyan, van, crates ----
     b.addQuad(W(-14, 0.04f, 15), W(14.5f, 0.04f, 15), W(14.5f, 0.04f, 2), W(-14, 0.04f, 2), asphalt);
-
-    // 2 aam gaadiyan aur unki lakeeren
     for (int k = 0; k < 3; k++) {
         float lx = -12.0f + 6.0f * k;
         b.addQuad(W(lx - 0.06f, 0.06f, 9.0f), W(lx + 0.06f, 0.06f, 9.0f),
@@ -467,8 +508,6 @@ void buildHealthSupply(MeshBuilder& b, Collision& col, float cx, float cz,
     }
     addCarModel(b, col, W(-9.0f, 0.0f, 6.5f), Vec3(0.85f, 0.85f, 0.90f), true);
     addCarModel(b, col, W(-3.0f, 0.0f, 6.5f), Vec3(0.30f, 0.40f, 0.80f), true);
-
-    // delivery van aur crates godown ke saamne
     addDeliveryVan(b, col, W(10.25f, 0.0f, 9.0f));
     b.addBox(W(13.0f, 0.5f, 3.0f), Vec3(1.2f, 1.0f, 1.2f), crate);
     b.addBox(W(13.0f, 1.5f, 3.0f), Vec3(1.0f, 1.0f, 1.0f), crate);
@@ -476,7 +515,107 @@ void buildHealthSupply(MeshBuilder& b, Collision& col, float cx, float cz,
     col.addBox(W(13.0f, 0, 3.0f), 1.3f, 2.0f, 1.3f);
     col.addBox(W(11.4f, 0, 3.1f), 1.3f, 1.0f, 1.3f);
 
-    places.push_back({"HEALTH & SUPPLY", W(-4, 0, 1.5f), 4.5f});
+    // =====================================================================
+    // ANDAR (lx -13.6..5.6, lz -13.6..-2.4, unchai 4.7 m): andar ki roshni me draw hota hai
+    // =====================================================================
+
+    // Zameen (safed, hari patti) aur chhat
+    QD(W(-13.6f, 0.03f, -2.4f), W(5.6f, 0.03f, -2.4f), W(5.6f, 0.03f, -13.6f), W(-13.6f, 0.03f, -13.6f), floorC);
+    for (int k = 0; k < 6; k++) {
+        float x = -12.0f + 3.2f * k;
+        QD(W(x - 0.1f, 0.04f, -2.4f), W(x + 0.1f, 0.04f, -2.4f), W(x + 0.1f, 0.04f, -13.6f), W(x - 0.1f, 0.04f, -13.6f), stripeC);
+    }
+    QD(W(-13.6f, 4.69f, -13.6f), W(5.6f, 4.69f, -13.6f), W(5.6f, 4.69f, -2.4f), W(-13.6f, 4.69f, -2.4f), ceilC);
+
+    // Andar ki deewarein (saamne ki deewar me darwaze ki jagah khali)
+    QD(W(-13.6f, 0.03f, -13.59f), W(5.6f, 0.03f, -13.59f), W(5.6f, 4.69f, -13.59f), W(-13.6f, 4.69f, -13.59f), inWall);
+    QD(W(-13.59f, 0.03f, -2.4f), W(-13.59f, 0.03f, -13.6f), W(-13.59f, 4.69f, -13.6f), W(-13.59f, 4.69f, -2.4f), inWall);
+    QD(W(5.59f, 0.03f, -13.6f), W(5.59f, 0.03f, -2.4f), W(5.59f, 4.69f, -2.4f), W(5.59f, 4.69f, -13.6f), inWall);
+    QD(W(-5.3f, 0.03f, -2.41f), W(-13.6f, 0.03f, -2.41f), W(-13.6f, 4.69f, -2.41f), W(-5.3f, 4.69f, -2.41f), inWall);
+    QD(W(5.6f, 0.03f, -2.41f), W(-2.7f, 0.03f, -2.41f), W(-2.7f, 4.69f, -2.41f), W(5.6f, 4.69f, -2.41f), inWall);
+    QD(W(-2.7f, 2.6f, -2.41f), W(-5.3f, 2.6f, -2.41f), W(-5.3f, 4.69f, -2.41f), W(-2.7f, 4.69f, -2.41f), inWall);
+    // Neeche ki hari patti (andar)
+    QD(W(-13.6f, 0.03f, -13.58f), W(5.6f, 0.03f, -13.58f), W(5.6f, 0.9f, -13.58f), W(-13.6f, 0.9f, -13.58f), stripeC);
+    QD(W(-13.58f, 0.03f, -2.4f), W(-13.58f, 0.03f, -13.6f), W(-13.58f, 0.9f, -13.6f), W(-13.58f, 0.9f, -2.4f), stripeC);
+    // Saamne ki shishon ke andar ki taraf (roshni jaisi)
+    const float panL[4] = {-12.6f, -9.0f, -1.4f, 2.2f};
+    for (float x0 : panL)
+        QD(W(x0 + 2.8f, 0.45f, -2.43f), W(x0, 0.45f, -2.43f), W(x0, 3.0f, -2.43f), W(x0 + 2.8f, 3.0f, -2.43f), sky);
+
+    // Chhat ki roshni
+    const float lampPos[6][2] = {{-9, -5}, {-9, -11}, {-3, -6}, {-3, -11}, {2, -5}, {2, -11}};
+    for (auto& lp : lampPos) I(lp[0], 4.67f, lp[1], 1.0f, 0.06f, 1.0f, lampC);
+
+    // Hara cross (peeche ki deewar par, andar)
+    I(-4.0f, 3.5f, -13.55f, 0.5f, 1.6f, 0.06f, Vec3(0.15f, 0.85f, 0.40f));
+    I(-4.0f, 3.5f, -13.55f, 1.6f, 0.5f, 0.06f, Vec3(0.15f, 0.85f, 0.40f));
+
+    // Entry mat
+    I(-4.0f, 0.05f, -3.3f, 2.0f, 0.03f, 1.2f, dkGreen);
+
+    // Gondola shelves (do taraf saamaan)
+    auto gondola = [&](float lx, float lz, float len) {
+        IP(lx, lz, len, 1.8f, 0.7f, shelfC);
+        int n = (int)(len / 0.7f);
+        for (int k = 0; k < n; k++) {
+            float x = lx - len * 0.5f + 0.35f + 0.7f * k;
+            for (int r = 0; r < 3; r++) {
+                Vec3 c1 = prod[(k + r * 2) % 5], c2 = prod[(k + r * 3 + 1) % 5];
+                I(x, 0.45f + 0.55f * r, lz + 0.37f, 0.5f, 0.35f, 0.08f, c1);
+                I(x, 0.45f + 0.55f * r, lz - 0.37f, 0.5f, 0.35f, 0.08f, c2);
+            }
+        }
+    };
+    gondola(-8.5f, -9.0f, 6.0f);
+    gondola(-8.5f, -6.0f, 6.0f);
+    gondola(-0.5f, -11.0f, 6.0f);
+
+    // Peeche ki deewar ke saath lambi shelf
+    IP(-4.0f, -13.3f, 19.0f, 2.2f, 0.5f, shelfC);
+    for (int k = 0; k < 26; k++)
+        for (int r = 0; r < 3; r++)
+            I(-13.2f + 0.7f * k, 0.55f + 0.6f * r, -12.98f, 0.5f, 0.4f, 0.08f, prod[(k + r) % 5]);
+
+    // Pharmacy counter (daayein), aur uske peeche deewar par dawaiyon ki shelf
+    IP(3.2f, -7.0f, 0.9f, 1.0f, 4.2f, counterC);
+    I(3.2f, 1.06f, -7.0f, 1.0f, 0.06f, 4.3f, dark);
+    I(3.0f, 1.25f, -6.0f, 0.4f, 0.3f, 0.4f, dark);                              // register
+    IP(5.3f, -7.0f, 0.5f, 2.4f, 4.6f, shelfC);
+    for (int k = 0; k < 6; k++)
+        for (int r = 0; r < 4; r++)
+            I(5.03f, 0.55f + 0.55f * r, -9.0f + 0.7f * k, 0.08f, 0.4f, 0.5f, prod[(k + r) % 5]);
+    addSignText(ind, "PHARMACY", W(5.58f, 3.5f, -7.0f), 0.16f, 3, Vec3(0.15f, 0.85f, 0.40f));
+
+    // Fridge (baayein deewar)
+    IP(-13.15f, -11.0f, 0.9f, 2.0f, 2.6f, fridgeC);
+
+    // ---- Karmchari ----
+    StaffSpec owner;                                   // store malik: counter ke peeche, player ki taraf dekhta hai
+    owner.pos = W(4.5f, 0.03f, -7.0f);
+    owner.yaw = -1.5708f;
+    owner.variant = 4;
+    owner.indoor = true;
+    owner.lookAtPlayer = true;
+    staff.push_back(owner);
+
+    StaffSpec helper;                                  // helper: shelves ke beech ke raaste me tahalta hai
+    helper.pos = W(-11.0f, 0.03f, -7.5f);
+    helper.patrolTo = W(-6.0f, 0.03f, -7.5f);
+    helper.patrol = true;
+    helper.variant = 2;
+    helper.indoor = true;
+    staff.push_back(helper);
+
+    StaffSpec cust;                                    // customer: dusre raaste me ghoomta hai
+    cust.pos = W(-3.0f, 0.03f, -9.0f);
+    cust.patrolTo = W(1.5f, 0.03f, -9.0f);
+    cust.patrol = true;
+    cust.variant = 1;
+    cust.indoor = true;
+    staff.push_back(cust);
+
+    // Panel yahin khulta hai: counter ke saamne, malik ke paas
+    places.push_back({"HEALTH & SUPPLY", W(2.0f, 0, -7.0f), 2.4f});
 }
 
 

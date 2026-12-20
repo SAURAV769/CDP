@@ -24,6 +24,7 @@ public:
     // aur shaders.world ko lights ke saath use() me chhod deta hai (Player.draw ke liye).
     void draw(ShaderLib& shaders, const Camera& cam, float aspect, int contextGeneration);
     const std::vector<Place>& places() const { return places_; }
+    const std::vector<StaffSpec>& staff() const { return staff_; }
     Collision& collision() { return col_; }
     const Collision& collision() const { return col_; }
 
@@ -82,6 +83,7 @@ private:
     std::vector<Chunk> chunks_;  // har block alag
     Collision col_;
     std::vector<Place> places_;    
+    std::vector<StaffSpec> staff_;
     float hours_ = 17.6f;        // sunset se shuru
     bool inited_ = false;
     Vec3 lastAmbient_, lastSun_;

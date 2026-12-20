@@ -231,6 +231,7 @@ struct Game {
         cars[5].init(Vec3(-30.0f, 0, -5.3f), -PI * 0.5f, Vec3(0.55f, 0.35f, 0.90f));
         
         npcs.init();
+        npcs.addStaff(world.staff());
         lights.init();
         signals.init();
         npcs.setSignals(&signals);        
@@ -453,6 +454,7 @@ struct Game {
             }
             Vec3 camFwd = normalize(camera.focus() - camera.eye());
             npcs.draw(shaders, vp, camera.eye(), camFwd, gen);
+            npcs.drawStaff(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor());
             if (drivingCar < 0) player.draw(shaders, vp, gen);
             lights.draw(shaders, vp, camera.eye(), camFwd, gen, world.nightFactor(),
                         world.lastAmbient(), world.lastSunColor());

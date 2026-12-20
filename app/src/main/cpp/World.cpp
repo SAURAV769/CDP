@@ -198,6 +198,8 @@ void World::buildBlock(int i, int j) {
     const float hb = kBlock * 0.5f;
 
     MeshBuilder b;
+    MeshBuilder ind;               // andar ki cheezein (dukaan jaisi imaaraton ke liye)
+    bool hasInd = false;
     unsigned type = hash3(i, j, 7) % 8u;
     int sp = specialBlock(i, j);
     bool park = (type == 6u) && sp == 0;
@@ -220,9 +222,10 @@ void World::buildBlock(int i, int j) {
             } else if (sp == 2) {
                 buildHospital(b, col_, cx, cz, places_);
             }else if (sp == 3) {
-                buildCarStore(b, col_, cx, cz, places_);
+                buildCarStore(b, col_, cx, cz, places_, staff_);
             } else if (sp == 4) {
-                 buildHealthSupply(b, col_, cx, cz, places_);
+                buildHealthSupply(b, ind, col_, cx, cz, places_, staff_);
+                hasInd = true;
             }else if (sp == 5) {
                  buildGunStore1(b, col_, cx, cz, places_);
             }else if (park) {
@@ -264,6 +267,10 @@ void World::buildBlock(int i, int j) {
 
     Chunk c;
     c.mesh.set(b);
+    if (hasInd) {
+        c.indoor.set(ind);
+        c.hasIndoor = true;
+    }
     c.center = Vec3(cx, 25.0f, cz);
     c.radius = 48.0f;
     chunks_.push_back(std::move(c));
