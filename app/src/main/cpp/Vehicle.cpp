@@ -134,7 +134,10 @@ void Vehicle::update(float dt, const Input& in, bool driven, const Collision& co
             }
         }
     }
-    if (hit && std::fabs(speed_) > 1.0f) speed_ *= 0.4f;     // takraane par speed gir jaye
+    if (hit && std::fabs(speed_) > 1.0f) {
+        impact_ = std::max(impact_, std::fabs(speed_));
+        speed_ *= 0.4f;                                      // takraane par speed gir jaye
+    }
 
     float lim = worldHalf - 1.5f;
     if (pos_.x < -lim || pos_.x > lim || pos_.z < -lim || pos_.z > lim) {
@@ -231,6 +234,8 @@ bool Vehicle::collideWith(Vehicle& o) {
     Vec3 vb = o.forward() * o.speed_;
     float vn = dot(va - vb, nLast);
     if (vn < 0.0f) {                                      // paas aa rahe the
+        impact_ = std::max(impact_, -vn);
+        o.impact_ = std::max(o.impact_, -vn);
         float j = -1.3f * vn * 0.5f;
         Vec3 va2 = va + nLast * j;
         Vec3 vb2 = vb - nLast * j;
@@ -263,4 +268,20 @@ bool Vehicle::pushOut(Vec3& p, float radius) const {
         }
     }
     return moved;
+}
+
+float Vehicle::impactOn(Vec3 p, float radius) const {
+    Vec3 dd = p - pos_;
+    if (dd.x * dd.x + dd.z * dd.z > 36.0f) return 0.0f;
+    float sp = std::fabs(speed_);
+    if (sp < 0.5f) return 0.0f;                        // khadi gaadi se kuch nahi
+
+    Vec3 c[3];
+    bodyCircles(*this, c);
+    const float minD = radius + 1.05f + 0.15f;         // pushOut ke baad bhi chhoti si doori pakad lo
+    for (int i = 0; i < 3; i++) {
+        float dx = p.x - c[i].x, dz = p.z - c[i].z;
+        if (dx * dx + dz * dz < minD * minD) return sp;
+    }
+    return 0.0f;
 }

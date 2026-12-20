@@ -54,6 +54,13 @@ struct Game {
     std::string placeMsg;
     float placeMsgT = 0.0f;
     bool inside = false;             // ghar ke andar hai?
+    float health = 100.0f;
+    bool dead = false;
+    float deadT = 0.0f;
+    float hurtCd = 0.0f;         // ek hi gaadi se baar baar chot na lage
+    float sinceHurt = 0.0f;
+    float hurtFlash = 0.0f;
+    float fadeIn = 0.0f;
     
     std::string savePath() const {
         return std::string(app->activity->internalDataPath) + "/save.txt";
@@ -85,6 +92,43 @@ struct Game {
 
     bool isHomePlace(int i) {
         return i >= 0 && i < (int)world.places().size() && !std::strcmp(world.places()[i].name, "HOME");
+    }
+
+    Vec3 hospitalSpawn() {
+        for (const Place& p : world.places())
+            if (!std::strcmp(p.name, "HOSPITAL")) return p.pos;
+        return Vec3(-72.0f, 0.0f, 69.0f);
+    }
+
+    void hurt(float dmg) {
+        if (dead || dmg <= 0.0f) return;
+        health -= dmg;
+        hurtFlash = 1.0f;
+        sinceHurt = 0.0f;
+        if (health <= 0.0f) {
+            health = 0.0f;
+            dead = true;
+            deadT = 0.0f;
+            openPlace = -1;
+        }
+    }
+
+    void respawn() {
+        Vec3 h = hospitalSpawn();
+        drivingCar = -1;                                   // gaadi crash ki jagah par rahegi
+        player.teleport(Vec3(h.x, world.groundHeight(h.x, h.z), h.z));
+        camera.snapTo(player.pos());
+        health = 100.0f;
+        dead = false;
+        deadT = 0.0f;
+        hurtCd = 1.0f;
+        fadeIn = 1.0f;
+        autoSave();
+    }
+
+    float fadeValue() const {
+        if (dead) return deadT > 2.7f ? std::min(1.0f, (deadT - 2.7f) / 0.8f) : 0.0f;   // maut ke baad kaali hoti screen
+        return fadeIn > 0.0f ? std::min(1.0f, fadeIn) : 0.0f;                           // respawn ke baad wapas khulti
     }
 
 
@@ -168,7 +212,7 @@ struct Game {
             closedThisFrame = true;
         }
 
-        bool cut = storyCut || openPlace >= 0 || closedThisFrame;
+        bool cut = storyCut || openPlace >= 0 || closedThisFrame || dead;
         
 
         Vec3 rp;
@@ -281,6 +325,39 @@ struct Game {
         }
         npcs.hitByVehicles(cars, kCars);
         npcs.enforceBounds();
+
+        // ---- Nuksan (health) ----
+        if (hurtCd > 0.0f) hurtCd -= dt;
+        if (hurtFlash > 0.0f) hurtFlash -= 1.6f * dt;
+        if (fadeIn > 0.0f) fadeIn -= dt;
+
+        float impacts[kCars];
+        for (int i = 0; i < kCars; i++) impacts[i] = cars[i].takeImpact();      // har frame saaf
+
+        if (!dead) {
+            sinceHurt += dt;
+
+            // 1) Paidal player ko gaadi ne maara
+            if (!driving && hurtCd <= 0.0f) {
+                float sp = npcs.vehicleHitSpeed(player.pos(), player.radius);
+                for (int i = 0; i < kCars; i++)
+                    sp = std::max(sp, cars[i].impactOn(player.pos(), player.radius));
+                if (sp > 3.0f) {
+                    hurt((sp - 2.0f) * 6.0f);
+                    hurtCd = 0.7f;
+                }
+            }
+
+            // 2) Gaadi chalate waqt takkar
+            if (driving && impacts[drivingCar] > 8.0f) hurt((impacts[drivingCar] - 8.0f) * 2.5f);
+
+            // 3) 6 second kuch na lage to dheere dheere theek
+            if (!dead && health < 100.0f && sinceHurt > 6.0f)
+                health = std::min(100.0f, health + 5.0f * dt);
+        } else {
+            deadT += dt;
+            if (deadT >= 3.5f) respawn();
+        }
     }
 
     void render() {
@@ -333,6 +410,11 @@ struct Game {
             hud.places = &world.places();
             hud.placeNear = nearPlace;
             hud.placeOpen = openPlace;
+            hud.health = health;
+            hud.dead = dead;
+            hud.deadT = deadT;
+            hud.hurt = std::max(0.0f, hurtFlash);
+            hud.fade = fadeValue();
             ui.draw(renderer, input, story, hud);
         }
         renderer.endFrame();

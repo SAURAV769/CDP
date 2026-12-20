@@ -656,4 +656,10 @@ void NPCSystem::snapToLane(Car& c) {
     c.tries = 0;
 }
 
+float NPCSystem::vehicleHitSpeed(Vec3 p, float radius) const {
+    float best = 0.0f;
+    for (const Car& c : cars_) best = std::max(best, c.v.impactOn(p, radius));
+    return best;
+}
+
 

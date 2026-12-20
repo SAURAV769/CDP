@@ -562,6 +562,7 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
     bool cut = story.inCutscene();
 
     begin();
+    if (hud.hurt > 0.01f) rect(0, 0, W_, H_, {0.80f, 0.05f, 0.05f, std::min(0.45f, hud.hurt * 0.35f)});
     if (!cut) drawMinimap(story, hud);
     drawControls(in, hud, cut);
     if (!cut) drawPanels(story, hud);
@@ -604,5 +605,28 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
                                   : Col{1.0f, 0.3f, 0.25f, 0.95f};
         textShadow(0.012f * H_, H_ - 0.012f * H_ - 7.0f * fs, fb, fs, fc);
     }
+
+    // Health bar (neeche-beech)
+    {
+        float bw = 0.26f * W_, bh = 0.014f * H_;
+        float bx = (W_ - bw) * 0.5f + 0.02f * W_, by = 0.95f * H_;
+        float f = std::max(0.0f, std::min(1.0f, hud.health / 100.0f));
+        Col hc = f > 0.6f ? Col{0.30f, 0.90f, 0.40f, 0.95f}
+               : (f > 0.3f ? Col{0.95f, 0.80f, 0.25f, 0.95f} : Col{0.95f, 0.25f, 0.20f, 0.95f});
+        rect(bx - 3, by - 3, bw + 6, bh + 6, {0, 0, 0, 0.6f});
+        rect(bx, by, bw * f, bh, hc);
+        text(bx - textW("HP", S_) - 10.0f, by + bh * 0.5f - 3.5f * S_, "HP", S_, {1, 1, 1, 0.95f});
+    }
+
+    // Maut ki screen
+    if (hud.dead) {
+        float a = std::min(0.55f, hud.deadT * 0.5f);
+        rect(0, 0, W_, H_, {0.35f, 0.0f, 0.0f, a});
+        int sc = S_ * 4;
+        float ta = std::min(1.0f, hud.deadT * 1.5f);
+        std::string s = "YOU DIED";
+        textShadow((W_ - textW(s, sc)) * 0.5f, 0.36f * H_, s, sc, {0.90f, 0.12f, 0.10f, ta});
+    }
+    if (hud.fade > 0.001f) rect(0, 0, W_, H_, {0, 0, 0, hud.fade});     // screen kaali
     end();
 }

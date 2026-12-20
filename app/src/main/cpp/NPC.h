@@ -27,6 +27,7 @@ public:
     // Traffic ki gaadiyon se takkar
     void collideWith(Vehicle& other);
     bool pushOut(Vec3& p, float radius) const;
+    float vehicleHitSpeed(Vec3 p, float radius) const;     // traffic ki kaun si gaadi p par takra rahi hai (speed)
     
     // shaders.world pehle se use() + lights set hone chahiye (World::draw ke baad)
     void draw(ShaderLib& shaders, const Mat4& viewProj, Vec3 camPos, Vec3 camForward,
