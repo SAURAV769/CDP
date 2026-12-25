@@ -352,8 +352,8 @@ void UI::drawControls(const Input& in, const Hud& hud, bool cutscene) {
     const float w = W_, h = H_;
     const int ih = (int)h, iw = (int)w;
 
-    if (!cutscene) {
-        // Joystick (touch hote hi wahin banta hai; warna halka sanket)
+    if (!cutscene && !hud.driving) {
+        // Joystick (touch hote hi wahin banta hai; warna halka sanket). Gaadi me joystick nahi.
         float R = Input::joyRadius(ih);
         if (in.joystickActive()) {
             circle(in.joyBaseX(), in.joyBaseY(), R, {1, 1, 1, 0.10f});
@@ -369,10 +369,11 @@ void UI::drawControls(const Input& in, const Hud& hud, bool cutscene) {
     for (int i = 0; i < BTN_COUNT; i++) {
         Btn b = (Btn)i;
         if (cutscene && b != BTN_ACTION) continue;
+        if (!Input::buttonActive(b, hud.driving)) continue;
 
-        float bx = Input::buttonX(b, iw, ih);
-        float by = Input::buttonY(b, iw, ih);
-        float br = Input::buttonRadius(b, ih);
+        float bx = Input::buttonX(b, iw, ih, hud.driving);
+        float by = Input::buttonY(b, iw, ih, hud.driving);
+        float br = Input::buttonRadius(b, ih, hud.driving);
 
         const char* label = "";
         if (hud.placeOpen >= 0 && hud.places && hud.placeOpen < (int)hud.places->size()) {
@@ -383,13 +384,26 @@ void UI::drawControls(const Input& in, const Hud& hud, bool cutscene) {
             label = "SKIP";
         } else if (b == BTN_ACTION) {
             label = hud.driving ? "EXIT" : ((hud.nearCar || hud.placeNear >= 0) ? "ENTER" : "USE");
+        } else if (b == BTN_LEFT) {
+            label = "<";
+        } else if (b == BTN_RIGHT) {
+            label = ">";
+        } else if (b == BTN_GAS) {
+            label = "GAS";
+        } else if (b == BTN_BRAKE) {
+            label = "BRAKE";
         } else if (b == BTN_JUMP) {
-            label = hud.driving ? "BRAKE" : "JUMP";
+            label = hud.driving ? "DRIFT" : "JUMP";
         } else {
             label = hud.driving ? "BOOST" : "RUN";
         }
-        bool lit = in.down(b) || (b == BTN_ACTION && (hud.nearCar || hud.placeNear >= 0) && !hud.driving && !cutscene);
-        circle(bx, by, br, {1, 1, 1, in.down(b) ? 0.40f : 0.14f});
+
+        bool lit = in.down(b) ||
+                   (b == BTN_ACTION && (hud.nearCar || hud.placeNear >= 0) && !hud.driving && !cutscene);
+        Col fillC = (b == BTN_GAS && in.down(b)) ? Col{0.3f, 1.0f, 0.4f, 0.45f}
+                  : (b == BTN_BRAKE && in.down(b)) ? Col{1.0f, 0.3f, 0.3f, 0.45f}
+                  : Col{1, 1, 1, in.down(b) ? 0.40f : 0.14f};
+        circle(bx, by, br, fillC);
         ring(bx, by, br * 0.93f, br, lit ? Col{1.0f, 0.85f, 0.3f, 0.95f} : Col{1, 1, 1, 0.5f});
 
         std::string l = label;
@@ -597,6 +611,8 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
     drawControls(in, hud, cut);
     if (!cut) drawPanels(story, hud);
     drawDialogue(story, cut);
+    if (!cut) drawDebugButtons(hud);
+    drawDebug(hud);
     if (!cut && hud.placeOpen < 0 && hud.placeNear >= 0 && hud.places &&
         hud.placeNear < (int)hud.places->size()) {
         std::string s = std::string("USE: ") + (*hud.places)[hud.placeNear].name;
@@ -636,17 +652,17 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
         textShadow(0.012f * H_, H_ - 0.012f * H_ - 7.0f * fs, fb, fs, fc);
     }
 
-    // Health bar (neeche-beech)
+    // Tumhara HP bar (neeche-beech, bada): laal | peela | hara, koi number nahi
     {
-        float bw = 0.26f * W_, bh = 0.014f * H_;
-        float bx = (W_ - bw) * 0.5f + 0.02f * W_, by = 0.95f * H_;
-        float f = std::max(0.0f, std::min(1.0f, hud.health / 100.0f));
-        Col hc = f > 0.6f ? Col{0.30f, 0.90f, 0.40f, 0.95f}
-               : (f > 0.3f ? Col{0.95f, 0.80f, 0.25f, 0.95f} : Col{0.95f, 0.25f, 0.20f, 0.95f});
-        rect(bx - 3, by - 3, bw + 6, bh + 6, {0, 0, 0, 0.6f});
-        rect(bx, by, bw * f, bh, hc);
-        text(bx - textW("HP", S_) - 10.0f, by + bh * 0.5f - 3.5f * S_, "HP", S_, {1, 1, 1, 0.95f});
+        float f = hud.maxHealth > 0.0f ? hud.health / hud.maxHealth : 0.0f;
+        float bw = 0.42f * W_, bh = 0.024f * H_;
+        hpBar((W_ - bw) * 0.5f, 0.935f * H_, bw, bh, f, 1.0f);
+        if (hud.carHp >= 0.0f) {                                           // gaadi ka bar, neeche
+            float cw = 0.28f * W_, ch = 0.012f * H_;
+            hpBar((W_ - cw) * 0.5f, 0.972f * H_, cw, ch, hud.carHp, 0.95f);
+        }
     }
+    if (!cut) drawWorldBars(hud);
 
     // Maut ki screen
     if (hud.dead) {
@@ -659,4 +675,111 @@ void UI::draw(const Renderer& r, const Input& in, const Story& story, const Hud&
     }
     if (hud.fade > 0.001f) rect(0, 0, W_, H_, {0, 0, 0, hud.fade});     // screen kaali
     end();
+}
+
+void UI::drawDebugButtons(const Hud& hud) {
+    float x, y, w, h2;
+    Col on = {1.0f, 0.85f, 0.2f, 1.0f}, off = {1.0f, 1.0f, 1.0f, 0.85f};
+
+    Input::debugButtonRect((int)W_, (int)H_, x, y, w, h2);
+    rect(x, y, w, h2, {0, 0, 0, 0.55f});
+    rect(x, y, w, 0.004f * H_, hud.dbgOn ? on : off);
+    text(x + (w - textW("DBG", S_)) * 0.5f, y + (h2 - 7.0f * S_) * 0.5f, "DBG", S_, hud.dbgOn ? on : off);
+
+    Input::occButtonRect((int)W_, (int)H_, x, y, w, h2);
+    Col oc = hud.occOn ? Col{0.4f, 1.0f, 0.5f, 1.0f} : Col{1.0f, 0.35f, 0.3f, 1.0f};
+    rect(x, y, w, h2, {0, 0, 0, 0.55f});
+    rect(x, y, w, 0.004f * H_, oc);
+    text(x + (w - textW("OCC", S_)) * 0.5f, y + (h2 - 7.0f * S_) * 0.5f, "OCC", S_, oc);
+}
+
+void UI::drawDebug(const Hud& hud) {
+    if (!hud.dbgOn) return;
+
+    // Culling ke dabbe, frustum, parde: debug camera ke screen par line banakar
+    if (hud.dbgLines && hud.dbgVP) {
+        const float* m = hud.dbgVP->m;
+        auto clip = [&](Vec3 p, float c[4]) {
+            c[0] = m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12];
+            c[1] = m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13];
+            c[2] = m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14];
+            c[3] = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15];
+        };
+        const float kNear = 0.2f;
+        for (const DbgLine& L : *hud.dbgLines) {
+            float a[4], b[4];
+            clip(L.a, a);
+            clip(L.b, b);
+            if (a[3] < kNear && b[3] < kNear) continue;
+            if (a[3] < kNear) {
+                float t = (kNear - a[3]) / (b[3] - a[3]);
+                for (int i = 0; i < 4; i++) a[i] = a[i] + (b[i] - a[i]) * t;
+            } else if (b[3] < kNear) {
+                float t = (kNear - b[3]) / (a[3] - b[3]);
+                for (int i = 0; i < 4; i++) b[i] = b[i] + (a[i] - b[i]) * t;
+            }
+            float x0 = (a[0] / a[3] * 0.5f + 0.5f) * W_, y0 = (0.5f - a[1] / a[3] * 0.5f) * H_;
+            float x1 = (b[0] / b[3] * 0.5f + 0.5f) * W_, y1 = (0.5f - b[1] / b[3] * 0.5f) * H_;
+            float dx = x1 - x0, dy = y1 - y0;
+            float len = std::sqrt(dx * dx + dy * dy);
+            if (len < 0.5f) continue;
+            float nx = -dy / len * 1.5f, ny = dx / len * 1.5f;          // 3 pixel moti line
+            quad({x0 + nx, y0 + ny}, {x1 + nx, y1 + ny}, {x1 - nx, y1 - ny}, {x0 - nx, y0 - ny},
+                 {L.c.x, L.c.y, L.c.z, 0.95f});
+        }
+    }
+
+    // Jaankari
+    float y = 0.03f * H_;
+    int ts = std::max(1, S_ - 1);
+    auto line = [&](const std::string& s, Col c) {
+        textShadow((W_ - textW(s, ts)) * 0.5f, y, s, ts, c);
+        y += 10.0f * ts;
+    };
+    line("DEBUG CAMERA  (joystick: move  swipe: rotate  JUMP/RUN: zoom)", {1, 1, 1, 1});
+    line("GREEN drawn: " + std::to_string(hud.dbgDrawn), {0.2f, 1.0f, 0.3f, 1});
+    line("RED frustum culled: " + std::to_string(hud.dbgFrustum), {1.0f, 0.3f, 0.3f, 1});
+    line("ORANGE occlusion culled: " + std::to_string(hud.dbgOccl), {1.0f, 0.65f, 0.1f, 1});
+    line("GRAY too far: " + std::to_string(hud.dbgFar), {0.7f, 0.7f, 0.75f, 1});
+    line("OBJECTS occluded: " + std::to_string(hud.dbgObjOcc) + " / " + std::to_string(hud.dbgObjTested)
+         + "  (lights, signals, cars, people)", {1.0f, 0.65f, 0.1f, 1});
+    line(std::string("OCCLUSION: ") + (hud.occOn ? "ON" : "OFF"),
+         hud.occOn ? Col{0.4f, 1.0f, 0.5f, 1} : Col{1.0f, 0.35f, 0.3f, 1});
+}
+
+void UI::hpBar(float x, float y, float w, float h, float frac, float alpha) {
+    frac = std::max(0.0f, std::min(1.0f, frac));
+    const float gap = std::max(2.0f, h * 0.2f);
+    rect(x - 2, y - 2, w + 4, h + 4, {0, 0, 0, 0.65f * alpha});
+
+    const Col cols[3] = {
+        {0.95f, 0.25f, 0.20f, 1.0f},      // laal
+        {0.95f, 0.80f, 0.25f, 1.0f},      // peela
+        {0.30f, 0.90f, 0.40f, 1.0f},      // hara
+    };
+    float sw = (w - 2.0f * gap) / 3.0f;
+    for (int i = 0; i < 3; i++) {
+        float sx = x + i * (sw + gap);
+        rect(sx, y, sw, h, {0.15f, 0.15f, 0.18f, 0.8f * alpha});                    // khaali hissa
+        float fill = std::max(0.0f, std::min(1.0f, frac * 3.0f - (float)i));         // is hisse me kitna bhara
+        if (fill > 0.0f) rect(sx, y, sw * fill, h, {cols[i].r, cols[i].g, cols[i].b, alpha});
+    }
+}
+
+void UI::drawWorldBars(const Hud& hud) {
+    if (!hud.bars || !hud.barVP) return;
+    const float* m = hud.barVP->m;
+    float focal = 0.5f * H_ / std::tan(hud.fovY * 0.5f);
+    for (const HpBar& b : *hud.bars) {
+        float cx = m[0] * b.pos.x + m[4] * b.pos.y + m[8] * b.pos.z + m[12];
+        float cy = m[1] * b.pos.x + m[5] * b.pos.y + m[9] * b.pos.z + m[13];
+        float cw = m[3] * b.pos.x + m[7] * b.pos.y + m[11] * b.pos.z + m[15];
+        if (cw < 0.5f) continue;                                   // camera ke peeche/bahut paas
+        float sx = (cx / cw * 0.5f + 0.5f) * W_;
+        float sy = (0.5f - cy / cw * 0.5f) * H_;
+        if (sx < -60.0f || sx > W_ + 60.0f || sy < -60.0f || sy > H_ + 60.0f) continue;
+        float wpx = std::max(0.03f * H_, std::min(0.10f * H_, b.widthM * focal / cw));
+        float hpx = std::max(5.0f, wpx * 0.14f);
+        hpBar(sx - wpx * 0.5f, sy - hpx * 0.5f, wpx, hpx, b.frac, b.alpha);
+    }
 }

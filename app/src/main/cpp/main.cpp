@@ -44,6 +44,7 @@ static const CarOpt kCarOpts[3] = {
     {"TEAL COMPACT", Vec3(0.10f, 0.75f, 0.80f), 2000, 25.0f, 16.0f},
 };
 static const int kMyCar = 5;      // jo gaadi khareedne par badalti hai (khadi gaadiyon me se aakhri wali)
+static const float kPlayerMaxHp = 250.0f;       // tumhari jaan. Zyada ya kam karna ho to yahi badlo
 
 
 struct Game {
@@ -58,7 +59,61 @@ struct Game {
     Story story;
     UI ui;
     StreetLights lights;
-    TrafficSignals signals; 
+    TrafficSignals signals;
+    Camera dbgCam;                   // debug udta camera
+    bool dbgOn = false;
+    bool occOn = true;
+    Vec3 dbgTarget;
+    std::vector<DbgLine> dbgLines;
+    Mat4 dbgVP;
+    std::vector<HpBar> bars;          // sir ke upar ke HP bar
+    Mat4 barVPm;
+    ViewFrustum frameFr;             // is frame ka asli culling frustum (asli camera, camera ki aankh ka plane)
+
+    void buildDebugLines() {
+        dbgLines.clear();
+        auto box = [&](Vec3 mn, Vec3 mx, Vec3 col) {
+            Vec3 p[8];
+            for (int i = 0; i < 8; i++)
+                p[i] = Vec3((i & 1) ? mx.x : mn.x, (i & 2) ? mx.y : mn.y, (i & 4) ? mx.z : mn.z);
+            static const int e[12][2] = {{0,1},{2,3},{4,5},{6,7},{0,2},{1,3},{4,6},{5,7},{0,4},{1,5},{2,6},{3,7}};
+            for (const auto& ed : e) dbgLines.push_back({p[ed[0]], p[ed[1]], col});
+        };
+
+        // Har block ka dabba: rang culling ka natija batata hai
+        for (const World::ChunkDbg& c : world.dbgChunks) {
+            Vec3 col = c.state == 0 ? Vec3(0.2f, 1.0f, 0.3f)
+                     : c.state == 1 ? Vec3(1.0f, 0.25f, 0.25f)
+                     : c.state == 2 ? Vec3(1.0f, 0.65f, 0.1f) : Vec3(0.5f, 0.5f, 0.55f);
+            box(c.mn, c.mx, col);
+        }
+
+        // Jo imaarat parda ban rahi hain (asli camera ke paas wali)
+        Vec3 cp = camera.eye();
+        for (const AABB& o : world.occluderBoxes()) {
+            Vec3 c = (o.mn + o.mx) * 0.5f;
+            if (length(c - cp) < 90.0f) box(o.mn, o.mx, Vec3(0.9f, 0.3f, 0.9f));
+        }
+
+        // Asli camera ka frustum (cyan)
+        Vec3 f = normalize(camera.focus() - cp);
+        Vec3 r = normalize(cross(f, Vec3(0.0f, 1.0f, 0.0f)));
+        Vec3 u = cross(r, f);
+        float farD = 80.0f, th = std::tan(camera.fovy * 0.5f), asp = renderer.aspect();
+        Vec3 fc = cp + f * farD;
+        Vec3 hr = r * (farD * th * asp), hu = u * (farD * th);
+        Vec3 c0 = fc - hr - hu, c1 = fc + hr - hu, c2 = fc + hr + hu, c3 = fc - hr + hu;
+        const Vec3 cy(0.2f, 0.9f, 1.0f);
+        dbgLines.push_back({c0, c1, cy}); dbgLines.push_back({c1, c2, cy});
+        dbgLines.push_back({c2, c3, cy}); dbgLines.push_back({c3, c0, cy});
+        dbgLines.push_back({cp, c0, cy}); dbgLines.push_back({cp, c1, cy});
+        dbgLines.push_back({cp, c2, cy}); dbgLines.push_back({cp, c3, cy});
+
+        // 180 degree ki seema: camera ke peeche ki lakeer (iske peeche kuch draw nahi hota)
+        Vec3 ff = normalize(Vec3(f.x, 0.0f, f.z));
+        Vec3 rr = normalize(cross(ff, Vec3(0.0f, 1.0f, 0.0f)));
+        dbgLines.push_back({cp - rr * 90.0f, cp + rr * 90.0f, Vec3(1.0f, 1.0f, 1.0f)});
+    }
     int openPlace = -1;     // jis jagah ka panel khula hai
     int nearPlace = -1;     // jis jagah ke darwaze par player hai  
     float sleepT = -1.0f;            // >= 0 jab rest chal raha hai
@@ -66,7 +121,7 @@ struct Game {
     std::string placeMsg;
     float placeMsgT = 0.0f;
     bool inside = false;             // ghar ke andar hai?
-    float health = 100.0f;
+    float health = kPlayerMaxHp;
     int cash = 250000;
     int ownedType = -1;               // khareedi hui gaadi (0, 1, 2), -1 = abhi koi nahi
     int carSel = 0;                   // car store me abhi kaun si dikh rahi hai
@@ -176,7 +231,7 @@ struct Game {
         drivingCar = -1;                                   // gaadi crash ki jagah par rahegi
         player.teleport(Vec3(h.x, world.groundHeight(h.x, h.z), h.z));
         camera.snapTo(player.pos());
-        health = 100.0f;
+        health = kPlayerMaxHp;
         dead = false;
         deadT = 0.0f;
         hurtCd = 1.0f;
@@ -188,11 +243,6 @@ struct Game {
         if (dead) return deadT > 2.7f ? std::min(1.0f, (deadT - 2.7f) / 0.8f) : 0.0f;   // maut ke baad kaali hoti screen
         return fadeIn > 0.0f ? std::min(1.0f, fadeIn) : 0.0f;                           // respawn ke baad wapas khulti
     }
-
-
-
-
-
           
     int fpsFrames = 0;
     float fps = 0.0f;
@@ -217,6 +267,16 @@ struct Game {
         player.groundFn = gfn;
         camera.groundFn = gfn;
         camera.collision = &world.collision();
+        camera.cullFovScale = 1.25f;
+        dbgCam.focusHeight = 0.0f;
+        dbgCam.distance = 70.0f;
+        dbgCam.nearZ = 0.5f;
+        dbgCam.farZ = 700.0f;
+        dbgCam.minEyeHeight = 0.5f;
+        dbgCam.followSpeed = 14.0f;
+        npcs.occluded = [this](Vec3 a, Vec3 b) { return world.isOccluded(a, b); };
+        lights.occluded = [this](Vec3 a, Vec3 b) { return world.isOccluded(a, b); };
+        signals.occluded = [this](Vec3 a, Vec3 b) { return world.isOccluded(a, b); };
         for (int i = 0; i < kCars; i++) cars[i].groundFn = gfn;        
         player.init(Vec3(0, 0, 0));                 // chaurahe ke beech
         player.worldHalfSize = world.halfSize() - 1.0f;
@@ -250,8 +310,25 @@ struct Game {
     }
 
     void update(float dt) {
+        input.setDriveMode(drivingCar >= 0 && !dead);        // gaadi me: joystick ki jagah buttons
         input.update(dt);
         ensureInit();
+
+        if (input.occPressed()) {
+            occOn = !occOn;
+            world.occlusionEnabled = occOn;
+        }
+        if (input.debugPressed()) {
+            dbgOn = !dbgOn;
+            world.recordDebug = dbgOn;
+            if (dbgOn) {
+                dbgTarget = camera.focus();
+                dbgCam.snapTo(dbgTarget);
+                dbgCam.setYaw(camera.yaw());
+                dbgCam.setPitch(0.95f);
+                dbgCam.distance = 70.0f;
+            }
+        }
 
         // ---- Story ----
         Vec3 carPos[kCars];
@@ -288,7 +365,7 @@ struct Game {
             if (input.pressed(BTN_SPRINT)) onPlaceAction(pn, 1);
         }
 
-        bool cut = storyCut || openPlace >= 0 || closedThisFrame || dead;
+        bool cut = storyCut || openPlace >= 0 || closedThisFrame || dead || dbgOn;
         
 
         Vec3 rp;
@@ -333,7 +410,17 @@ struct Game {
         
         bool driving = drivingCar >= 0;
 
-        camera.update(dt, input);
+        if (!dbgOn) {
+            camera.update(dt, input);
+        } else {
+            // Debug camera: joystick se khiskao, swipe se ghumao, JUMP/RUN se zoom
+            Vec3 pan = dbgCam.forwardFlat() * input.moveY() + dbgCam.rightFlat() * input.moveX();
+            dbgTarget = dbgTarget + pan * (60.0f * dt);
+            if (input.down(BTN_JUMP)) dbgCam.distance = std::min(400.0f, dbgCam.distance + 60.0f * dt);
+            if (input.down(BTN_SPRINT)) dbgCam.distance = std::max(8.0f, dbgCam.distance - 60.0f * dt);
+            dbgCam.setTarget(dbgTarget);
+            dbgCam.update(dt, input);
+        }
 
         if (!cut) {
             if (driving) {
@@ -408,6 +495,9 @@ struct Game {
 
         float impacts[kCars];
         for (int i = 0; i < kCars; i++) impacts[i] = cars[i].takeImpact();      // har frame saaf
+        for (int i = 0; i < kCars; i++)                           // gaadiyon ko takkar ki chot
+            if (impacts[i] * 3.6f >= Vehicle::kDamageMinKmh)
+                cars[i].damage((impacts[i] - 4.0f) * Vehicle::kDamageScale);
 
         if (!dead) {
             sinceHurt += dt;
@@ -427,8 +517,8 @@ struct Game {
             if (driving && impacts[drivingCar] > 8.0f) hurt((impacts[drivingCar] - 8.0f) * 2.5f);
 
             // 3) 6 second kuch na lage to dheere dheere theek
-            if (!dead && health < 100.0f && sinceHurt > 6.0f)
-                health = std::min(100.0f, health + 5.0f * dt);
+            if (!dead && health < kPlayerMaxHp && sinceHurt > 6.0f)
+                health = std::min(kPlayerMaxHp, health + 5.0f * dt);
         } else {
             deadT += dt;
             if (deadT >= 3.5f) respawn();
@@ -440,26 +530,43 @@ struct Game {
         int gen = renderer.contextGeneration();
         if (shaders.ensure(gen)) {
             ensureInit();
-            Mat4 vp = camera.viewProj(renderer.aspect());
+
+            // Debug me udta camera se dikhate hain, par culling hamesha asli camera se hoti hai
+            const Camera& rc = dbgOn ? dbgCam : camera;
+            Mat4 vp = rc.viewProj(renderer.aspect());
+
+            // Asli camera ka frustum + camera ki aankh se guzarne wala plane: sab draw code yahi use karta hai
+            Vec3 cEye = camera.eye();
+            Vec3 cFocus = camera.focus();
+            frameFr.setReal(camera.cullViewProj(renderer.aspect()), cEye, 6.0f);
+            ViewFrustum::frame_ = &frameFr;
 
             lights.apply(shaders, hudPos, world.nightFactor());
-            world.draw(shaders, camera, renderer.aspect(), gen);
+            world.lightCount = (float)lights.activeCount();
+            const bool indoorCam = world.indoorAt(camera.eye());       // dukaan/ghar ke andar?
+            world.draw(shaders, rc, renderer.aspect(), gen, dbgOn ? &camera : nullptr);
 
-            ViewFrustum fr;
-            fr.set(vp);
-            for (int i = 0; i < kCars; i++) {
-                if (i == drivingCar ||
-                    fr.visible(cars[i].pos() + Vec3(0.0f, 1.0f, 0.0f), 3.5f, camera.eye(), 110.0f))
-                    cars[i].draw(shaders, vp, gen);
+            if (!indoorCam) {
+                ViewFrustum fr;
+                fr.set(vp);
+                for (int i = 0; i < kCars; i++) {
+                    Vec3 cpos = cars[i].pos();
+                    bool vis = (i == drivingCar) ||
+                               (fr.visible(cpos + Vec3(0.0f, 1.0f, 0.0f), 3.5f, cEye, 110.0f) &&
+                                !world.isOccluded(cpos + Vec3(-2.3f, 0.0f, -2.3f), cpos + Vec3(2.3f, 2.0f, 2.3f)));
+                    if (vis) cars[i].draw(shaders, vp, gen);
+                }
             }
-            Vec3 camFwd = normalize(camera.focus() - camera.eye());
-            npcs.draw(shaders, vp, camera.eye(), camFwd, gen);
-            npcs.drawStaff(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor());
+            Vec3 camFwd = normalize(cFocus - cEye);
+            if (!indoorCam) npcs.draw(shaders, vp, cEye, camFwd, gen);
+            npcs.drawStaff(shaders, vp, cEye, gen, world.lastAmbient(), world.lastSunColor());
             if (drivingCar < 0) player.draw(shaders, vp, gen);
-            lights.draw(shaders, vp, camera.eye(), camFwd, gen, world.nightFactor(),
-                        world.lastAmbient(), world.lastSunColor());
-            signals.draw(shaders, vp, camera.eye(), gen, world.lastAmbient(), world.lastSunColor(),
-                         (float)lights.activeCount());
+            if (!indoorCam) {
+                lights.draw(shaders, vp, cEye, camFwd, gen, world.nightFactor(),
+                            world.lastAmbient(), world.lastSunColor());
+                signals.draw(shaders, vp, cEye, gen, world.lastAmbient(), world.lastSunColor(),
+                             (float)lights.activeCount());
+            }
             story.drawMarker(shaders, vp, gen);
 
             fpsFrames++;
@@ -473,6 +580,21 @@ struct Game {
                 }
             }
 
+            if (dbgOn) {
+                buildDebugLines();
+                dbgVP = vp;
+            }
+
+            bars.clear();
+            npcs.collectBars(cEye, bars);
+            for (int i = 0; i < kCars; i++) {
+                if (cars[i].hurtAge() <= 0.0f || i == drivingCar) continue;
+                if (length(cars[i].pos() - cEye) > 45.0f) continue;
+                bars.push_back({cars[i].pos() + Vec3(0.0f, 2.6f, 0.0f), cars[i].hpFrac(),
+                                std::min(1.0f, cars[i].hurtAge()), 2.4f});
+            }
+            barVPm = vp;
+
             Hud hud;
             hud.driving = (drivingCar >= 0);
             hud.nearCar = nearCar;
@@ -485,6 +607,11 @@ struct Game {
             hud.placeNear = nearPlace;
             hud.placeOpen = openPlace;
             hud.health = health;
+            hud.maxHealth = kPlayerMaxHp;
+            hud.carHp = (drivingCar >= 0) ? cars[drivingCar].hpFrac() : -1.0f;
+            hud.bars = &bars;
+            hud.barVP = &barVPm;
+            hud.fovY = rc.fovy;
             hud.dead = dead;
             hud.deadT = deadT;
             hud.hurt = std::max(0.0f, hurtFlash);
@@ -497,6 +624,16 @@ struct Game {
             hud.shopAccel = (kCarOpts[carSel].accel - 10.0f) / 10.0f;
             hud.shopOwned = (ownedType == carSel);
             hud.shopMsg = shopMsgT > 0.0f ? shopMsg.c_str() : "";
+            hud.dbgOn = dbgOn;
+            hud.occOn = occOn;
+            hud.dbgDrawn = world.statDrawn;
+            hud.dbgFrustum = world.statFrustum;
+            hud.dbgOccl = world.statOcc;
+            hud.dbgFar = world.statFar;
+            hud.dbgObjTested = world.statObjTested;
+            hud.dbgObjOcc = world.statObjOcc;
+            hud.dbgLines = &dbgLines;
+            hud.dbgVP = &dbgVP;
             ui.draw(renderer, input, story, hud);
         }
         renderer.endFrame();

@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <functional>
 #include "Math.h"
 #include "Mesh.h"
 #include "Shader.h"
@@ -16,6 +17,7 @@ public:
     // ---- Tuning ----
     float intensity = 1.2f;    // roshni ki taqat (pehle 2.4 thi). Kam = halki
     float range = 28.0f;       // kitni door tak roshni jaye (meter). Pehle 34 thi
+    std::function<bool(Vec3, Vec3)> occluded;     // dabba imaarat ke peeche chhupa hai? (World ne bhara)
     
         
     // world.draw se PEHLE call karo: paas ke 6 jalte khambon ko shader me bhejta hai

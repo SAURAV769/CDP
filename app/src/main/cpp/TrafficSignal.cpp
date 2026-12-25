@@ -127,7 +127,9 @@ void TrafficSignals::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, int gen,
     for (int ix = 0; ix <= N; ix++) {
         for (int iz = 0; iz <= N; iz++) {
             Vec3 c(lc(ix), 3.0f, lc(iz));
-            if (nv < 64 && fr.visible(c, 12.0f, camPos, 100.0f)) {
+            if (nv < 64 && fr.visible(c, 12.0f, camPos, 100.0f) &&
+                !(occluded && occluded(Vec3(lc(ix) - 8.5f, 0.0f, lc(iz) - 8.5f),
+                                       Vec3(lc(ix) + 8.5f, 6.0f, lc(iz) + 8.5f)))) {
                 vis[nv][0] = ix;
                 vis[nv][1] = iz;
                 nv++;

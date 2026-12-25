@@ -1,7 +1,8 @@
 #pragma once
 #include <android/input.h>
 
-enum Btn { BTN_ACTION = 0, BTN_JUMP = 1, BTN_SPRINT = 2, BTN_COUNT = 3 };
+enum Btn { BTN_ACTION = 0, BTN_JUMP = 1, BTN_SPRINT = 2, BTN_LEFT = 3, BTN_RIGHT = 4,
+           BTN_GAS = 5, BTN_BRAKE = 6, BTN_COUNT = 7 };
 
 class Input {
 public:
@@ -26,9 +27,23 @@ public:
     float joyKnobY() const { return joyKnobY_; }
     static float joyRadius(int h) { return 0.16f * (float)h; }
 
-    static float buttonX(Btn b, int w, int h);
-    static float buttonY(Btn b, int w, int h);
-    static float buttonRadius(Btn b, int h);
+    // drive = true ho to gaadi wale buttons (steering, gas, brake) ka layout
+    static float buttonX(Btn b, int w, int h, bool drive = false);
+    static float buttonY(Btn b, int w, int h, bool drive = false);
+    static float buttonRadius(Btn b, int h, bool drive = false);
+    static bool buttonActive(Btn b, bool drive) { return drive || b <= BTN_SPRINT; }
+
+    void setDriveMode(bool d);          // gaadi me baithe ho to true (joystick ki jagah buttons)
+
+    // Debug buttons (top-left): DBG = debug camera, OCC = occlusion culling on/off
+    static void debugButtonRect(int w, int h, float& x, float& y, float& bw, float& bh) {
+        (void)w; x = 0.025f * h; y = 0.26f * h; bw = 0.12f * h; bh = 0.06f * h;
+    }
+    static void occButtonRect(int w, int h, float& x, float& y, float& bw, float& bh) {
+        (void)w; x = 0.025f * h + 0.14f * h; y = 0.26f * h; bw = 0.12f * h; bh = 0.06f * h;
+    }
+    bool debugPressed() const { return dbgFlag_; }
+    bool occPressed() const { return occFlag_; }
 
 private:
     void pointerDown(int id, float x, float y);
@@ -51,8 +66,10 @@ private:
     float lookX_ = 0, lookY_ = 0;
 
     // buttons
-    int  btnId_[BTN_COUNT] = {-1, -1, -1};
-    bool down_[BTN_COUNT] = {false, false, false};
-    bool pressed_[BTN_COUNT] = {false, false, false};
-    bool pendingPressed_[BTN_COUNT] = {false, false, false};
+    int  btnId_[BTN_COUNT] = {-1, -1, -1, -1, -1, -1, -1};
+    bool down_[BTN_COUNT] = {};
+    bool pressed_[BTN_COUNT] = {};
+    bool pendingPressed_[BTN_COUNT] = {};
+    bool drive_ = false;
+    bool pendingDbg_ = false, pendingOcc_ = false, dbgFlag_ = false, occFlag_ = false;
 };

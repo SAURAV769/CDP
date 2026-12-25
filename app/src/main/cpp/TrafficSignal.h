@@ -3,6 +3,7 @@
 #include "Mesh.h"
 #include "Shader.h"
 #include "World.h"
+#include <functional>
 
 class TrafficSignals {
 public:
@@ -16,6 +17,7 @@ public:
     // world.draw ke baad call karo. restore values = world ke lights wapas set karne ke liye.
     void draw(ShaderLib& shaders, const Mat4& viewProj, Vec3 camPos, int contextGeneration,
               Vec3 restoreAmbient, Vec3 restoreSun, float restoreLightCount);
+    std::function<bool(Vec3, Vec3)> occluded;     // dabba imaarat ke peeche chhupa hai? (World ne bhara)
 
 private:
     void phase(int ix, int iz, int& zs, int& xs) const;

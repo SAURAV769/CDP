@@ -26,6 +26,7 @@ public:
 
     float yaw() const { return yaw_; }
     void setYaw(float y) { yaw_ = y; }
+    void setPitch(float p) { pitch_ = p; }
     void setOverride(Vec3 eye, Vec3 focus) { ovr_ = true; ovrEye_ = eye; ovrFocus_ = focus; }
     void clearOverride() { ovr_ = false; }
 
@@ -36,7 +37,11 @@ public:
     float followSpeed = 10.0f;    // zyada = tez follow
     float minEyeHeight = 0.5f;    // zameen se itna upar hamesha
     float fovy = 1.05f;           // radians (~60 degree)
-    float nearZ = 0.3f, farZ = 200.0f;
+    float nearZ = 0.3f, farZ = 240.0f;
+    float cullFovScale = 1.0f;     // culling ke liye frustum itna chauda (1.25 = 25% chauda). Sirf culling par asar.
+    Mat4 cullViewProj(float aspect) const {
+        return Mat4::perspective(fovy * cullFovScale, aspect, nearZ, farZ) * view();
+    }
     bool  invertY = false;
     std::function<float(float, float)> groundFn;   // camera zameen ke andar na ghuse
     const Collision* collision = nullptr;           // camera deewar ke andar na ghuse
@@ -44,6 +49,9 @@ public:
 
 private:
     Vec3 target_, smooth_;
+    mutable bool eyeOk_ = false;       // camera ki position yaad rakhi (har baar dobara na nikalni pade)
+    mutable Vec3 eyeCache_;
+    mutable float eyeKey_[8];    
     bool ovr_ = false;
     Vec3 ovrEye_, ovrFocus_;
     float yaw_ = 0.0f;

@@ -118,12 +118,6 @@ static Lighting lightingAt(float h) {
     return l;
 }
 
-// ---------------------------------------------------------------------------
-// Frustum culling (camera ke bahar ke blocks draw nahi hote)
-// ---------------------------------------------------------------------------
-
-
-
 
 // ---------------------------------------------------------------------------
 // World
@@ -148,7 +142,13 @@ void World::init() {
     buildLand();
     buildRoads();
     buildSites();
-            
+
+    // Bade thos dabbe (imaarat) jo occlusion me parda banenge
+    occluders_.clear();
+    for (const AABB& b : col_.boxes()) {
+        float w = b.mx.x - b.mn.x, h = b.mx.y - b.mn.y, d = b.mx.z - b.mn.z;
+        if (w >= 6.0f && d >= 6.0f && h >= 6.0f) occluders_.push_back(b);
+    }
 }
 
 void World::buildBase() {
@@ -199,9 +199,11 @@ void World::buildBlock(int i, int j) {
 
     MeshBuilder b;
     MeshBuilder ind;               // andar ki cheezein (dukaan jaisi imaaraton ke liye)
+    float maxH = 9.0f;             // is block ki sabse ooonchi cheez (occlusion box ke liye)
     bool hasInd = false;
     unsigned type = hash3(i, j, 7) % 8u;
     int sp = specialBlock(i, j);
+    if (sp != 0) maxH = 16.0f;
     bool park = (type == 6u) && sp == 0;
     flat(b, cx - hb, cz - hb, cx + hb, cz + hb, 0.0f, park ? kGrass : kSidewalk);
 
@@ -211,6 +213,7 @@ void World::buildBlock(int i, int j) {
 
     auto bld = [&](float x, float z, float w, float d, int k) {
         float h = 8.0f + tall * 30.0f + rand01(i, j, k) * 14.0f;
+        maxH = std::max(maxH, h);
         Vec3 base(x, 0.0f, z);
         b.addBuilding(base, w, h, d, kWalls[hash3(i, j, k + 20) % 8u], kRoof, kWindow,
                       (int)(hash3(i, j, k) % 1000u));
@@ -227,7 +230,8 @@ void World::buildBlock(int i, int j) {
                 buildHealthSupply(b, ind, col_, cx, cz, places_, staff_);
                 hasInd = true;
             }else if (sp == 5) {
-                 buildGunStore1(b, col_, cx, cz, places_);
+                buildGunStore1(b, ind, col_, cx, cz, places_, staff_);
+                hasInd = true;
             }else if (park) {
             }else {
         if (type <= 2u || type == 7u) {
@@ -273,6 +277,9 @@ void World::buildBlock(int i, int j) {
     }
     c.center = Vec3(cx, 25.0f, cz);
     c.radius = 48.0f;
+    c.bmin = Vec3(cx - 18.0f, -1.0f, cz - 18.0f);
+    c.bmax = Vec3(cx + 18.0f, maxH + 2.0f, cz + 18.0f);
+    c.hasBox = true;
     chunks_.push_back(std::move(c));
 }
 float World::nightFactor() const {
@@ -295,15 +302,19 @@ void World::update(float dt) {
     if (hours_ >= 24.0f) hours_ -= 24.0f;
 }
 
-void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
+void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen, const Camera* cullCam) {
     Lighting l = lightingAt(hours_);
     Mat4 vp = cam.viewProj(aspect);
+
+    // Culling kis camera se: debug me asli camera se, warna isi camera se
+    const Camera& cc = cullCam ? *cullCam : cam;
+    Mat4 cvp = cc.cullViewProj(aspect);
+    Vec3 cp = cc.eye();
 
     // Suraj ki disha: din me suraj, raat me chand (hamesha upar se roshni)
     float a = (hours_ - 6.0f) / 24.0f * 6.2831853f;
     Vec3 d = normalize(Vec3(std::cos(a), std::sin(a) + 0.15f, 0.35f));
     Vec3 toLight = (d.y >= 0.0f) ? d : d * -1.0f;
-    // Suraj/chand kshitij ke paas ho to roshni dheere ghat jaye (bina jhatke ke badle)
     float k = 0.15f + 0.85f * smoothstep(0.0f, 0.3f, std::fabs(d.y));
     Vec3 sunColor = l.sun * k;
     lastAmbient_ = l.ambient;
@@ -311,7 +322,7 @@ void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
 
     // Sky
     sh.drawSky(l.top, l.horizon);
-    
+
     // Suraj: neeche aate hi bada aur laal-narangi, upar chhota aur safed-peela
     float sunStr = smoothstep(-0.04f, 0.03f, d.y);
     if (sunStr > 0.01f) {
@@ -320,7 +331,6 @@ void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
         sh.drawSun(vp, cam.eye(), d, col * sunStr, 34.0f * (1.0f + 0.5f * low), 0.22f,
                    0.8f + 0.6f * low);
     }
-    // Chand: raat me, suraj ke theek ulti taraf
     float moonStr = smoothstep(-0.04f, 0.03f, -d.y);
     if (moonStr > 0.01f) {
         sh.drawSun(vp, cam.eye(), d * -1.0f, Vec3(0.80f, 0.88f, 1.0f) * moonStr, 24.0f, 0.20f, 0.35f);
@@ -333,31 +343,88 @@ void World::draw(ShaderLib& sh, const Camera& cam, float aspect, int gen) {
     s.setVec3("uSunColor", sunColor);
     s.setVec3("uAmbient", l.ambient);
     s.setVec3("uFogColor", l.horizon);
-    s.setFloat("uFogStart", fogStart);
-    s.setFloat("uFogEnd", fogEnd);
+    s.setFloat("uFogStart", cullCam ? 5000.0f : fogStart);        // debug camera me dhundh nahi
+    s.setFloat("uFogEnd", cullCam ? 6000.0f : fogEnd);
 
     Mat4 identity;
     s.setMat4("uMVP", vp);
     s.setMat4("uModel", identity);
-
+    // Andar ho to pehle andar ka kamra draw karo: phir bahar ki duniya ke pixel depth test se ruk jate hain
+    const bool camIndoor = indoorAt(cam.eye());
+    if (camIndoor) {
+        s.setVec3("uAmbient", Vec3(0.85f, 0.80f, 0.72f));
+        s.setVec3("uSunColor", Vec3(0.22f, 0.20f, 0.17f));
+        s.setFloat("uLCount", 0.0f);                       // andar street light ki roshni nahi
+        for (Chunk& c : chunks_) {
+            if (!c.hasIndoor) continue;
+            if (length(c.center - cp) > 60.0f) continue;
+            c.indoor.draw(gen);
+        }
+        s.setVec3("uAmbient", l.ambient);
+        s.setVec3("uSunColor", sunColor);
+        s.setFloat("uLCount", lightCount);
+    }
+    
     base_.draw(gen);
 
     ViewFrustum fr;
-    fr.set(vp);
-    Vec3 cp = cam.eye();
-    for (Chunk& c : chunks_) {
-                if (fr.visible(c.center, c.radius, cp, drawDistance)) c.mesh.draw(gen);
+    fr.set(cvp, cc.focus());
+
+    // Occlusion: paas ke bade dabbe parda banao
+    if (occlusionEnabled) {
+        occ_.begin(cvp, cc.nearZ);
+        for (const AABB& o : occluders_) {
+            Vec3 c = (o.mn + o.mx) * 0.5f;
+            if (length(c - cp) > 170.0f) continue;
+            occ_.addOccluder(o.mn, o.mx);
+        }
     }
-    
-        // Ghar ke andar ki cheezein: andar ki apni garam roshni (bahar ke din/raat ka asar nahi)
+
+    statDrawn = statFrustum = statOcc = statFar = 0;
+    statObjTested = statObjOcc = 0;
+    if (recordDebug) dbgChunks.clear();
+
     for (Chunk& c : chunks_) {
-        if (!c.hasIndoor) continue;
-        if (length(c.center - cp) > 60.0f) continue;
-        s.setVec3("uAmbient", Vec3(0.85f, 0.80f, 0.72f));
-        s.setVec3("uSunColor", Vec3(0.22f, 0.20f, 0.17f));
-        c.indoor.draw(gen);
+        bool far, inView;
+        if (c.hasBox) {
+            // Dabbe tak camera ki sabse kam doori, aur sateek dabba test
+            float dx = std::max(std::max(c.bmin.x - cp.x, 0.0f), cp.x - c.bmax.x);
+            float dy = std::max(std::max(c.bmin.y - cp.y, 0.0f), cp.y - c.bmax.y);
+            float dz = std::max(std::max(c.bmin.z - cp.z, 0.0f), cp.z - c.bmax.z);
+            far = std::sqrt(dx * dx + dy * dy + dz * dz) > drawDistance;
+            inView = !far && fr.box(c.bmin, c.bmax);
+        } else {
+            far = length(c.center - cp) - c.radius > drawDistance;
+            inView = fr.visible(c.center, c.radius, cp, drawDistance);
+        }
+
+        int state = 0;                                           // 0 draw
+        if (!inView) {
+            state = far ? 3 : 1;                                 // 3 door, 1 frustum/peeche
+        } else if (occlusionEnabled && c.hasBox && occ_.isOccluded(c.bmin, c.bmax)) {
+            state = 2;                                           // imaarat ke peeche
+        }
+        c.visible = (state == 0);
+        if (state == 0) { c.mesh.draw(gen); statDrawn++; }
+        else if (state == 1) statFrustum++;
+        else if (state == 2) statOcc++;
+        else statFar++;
+        if (recordDebug && c.hasBox) dbgChunks.push_back({c.bmin, c.bmax, state});
     }
-    s.setVec3("uAmbient", l.ambient);                 // baaki cheezon ke liye wapas
+
+    // Bahar se dekhne par: andar ki cheezein (pehle draw nahi hui thi)
+    if (!camIndoor) {
+        s.setFloat("uLCount", 0.0f);                       // andar street light ki roshni nahi
+        for (Chunk& c : chunks_) {
+            if (!c.hasIndoor || !c.visible) continue;
+            if (length(c.center - cp) > 60.0f) continue;
+            s.setVec3("uAmbient", Vec3(0.85f, 0.80f, 0.72f));
+            s.setVec3("uSunColor", Vec3(0.22f, 0.20f, 0.17f));
+            c.indoor.draw(gen);
+        }
+        s.setFloat("uLCount", lightCount);
+    }
+    s.setVec3("uAmbient", l.ambient);                      // baaki cheezon ke liye wapas
     s.setVec3("uSunColor", sunColor);
 }
 
@@ -407,6 +474,9 @@ void World::buildLand() {
             c.mesh.set(b);
             c.center = Vec3(cx, 5.0f, cz);
             c.radius = 65.0f;
+            c.bmin = Vec3(x0, -3.0f, z0);
+            c.bmax = Vec3(x0 + T, 26.0f, z0 + T);
+            c.hasBox = true;
             chunks_.push_back(std::move(c));
         }
     }
@@ -585,6 +655,14 @@ void World::buildRoads() {
         float mid = (r.t0 + r.t1) * 0.5f;
         c.center = r.alongX ? Vec3(mid, 6.0f, r.c) : Vec3(r.c, 6.0f, mid);
         c.radius = len * 0.5f + 15.0f;
+        if (r.alongX) {
+            c.bmin = Vec3(r.t0, -2.0f, r.c - r.halfW - 1.0f);
+            c.bmax = Vec3(r.t1, 14.0f, r.c + r.halfW + 1.0f);
+        } else {
+            c.bmin = Vec3(r.c - r.halfW - 1.0f, -2.0f, r.t0);
+            c.bmax = Vec3(r.c + r.halfW + 1.0f, 14.0f, r.t1);
+        }
+        c.hasBox = true;
         chunks_.push_back(std::move(c));
     }
 }
@@ -594,12 +672,17 @@ void World::buildSites() {
     {
         Vec3 p = gunStore2Pos();
         float gy = heightRaw(p.x, p.z);                // pad ki samtal unchai
-        MeshBuilder b;
-        buildGunStore2(b, col_, p.x, p.z, gy, places_);
+        MeshBuilder b, ind;
+        buildGunStore2(b, ind, col_, p.x, p.z, gy, places_, staff_);
         Chunk c;
         c.mesh.set(b);
+        c.indoor.set(ind);
+        c.hasIndoor = true;
         c.center = Vec3(p.x, gy + 5.0f, p.z);
         c.radius = 40.0f;
+        c.bmin = Vec3(p.x - 20.0f, gy - 2.0f, p.z - 18.0f);
+        c.bmax = Vec3(p.x + 20.0f, gy + 12.0f, p.z + 18.0f);
+        c.hasBox = true;
         chunks_.push_back(std::move(c));
     }
     {
@@ -613,6 +696,28 @@ void World::buildSites() {
         c.hasIndoor = true;
         c.center = Vec3(p.x + 10.0f, gy + 5.0f, p.z);
         c.radius = 40.0f;
+        c.bmin = Vec3(p.x - 16.0f, gy - 2.0f, p.z - 15.0f);
+        c.bmax = Vec3(p.x + 20.0f, gy + 9.0f, p.z + 15.0f);
+        c.hasBox = true;
         chunks_.push_back(std::move(c));
     }
 }
+
+bool World::indoorAt(Vec3 p) const {
+    // Health & Supply (block -72, -72)
+    float cx = blockCenter(1), cz = blockCenter(1);
+    if (p.x > cx - 13.6f && p.x < cx + 5.6f && p.z > cz - 13.6f && p.z < cz - 2.4f) return true;
+    // Gun Store 1 (block 120, 72): dukaan aur range (180 degree ghumi hui)
+    cx = blockCenter(5);
+    cz = blockCenter(4);
+    if (p.x > cx - 14.1f && p.x < cx + 12.6f && p.z > cz + 2.4f && p.z < cz + 13.6f) return true;
+    // Gun Store 2
+    Vec3 g = gunStore2Pos();
+    if (p.x > g.x - 16.6f && p.x < g.x - 6.5f && p.z > g.z - 10.0f && p.z < g.z + 10.0f) return true;
+    // Player ka ghar
+    Vec3 h = homePos();
+    if (p.x > h.x + 6.4f && p.x < h.x + 17.6f && p.z > h.z - 9.6f && p.z < h.z + 1.6f) return true;
+    return false;
+}
+
+

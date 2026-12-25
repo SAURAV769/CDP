@@ -46,14 +46,13 @@ void buildCarStore(MeshBuilder& b, Collision& col, float cx, float cz,
 void buildHealthSupply(MeshBuilder& b, MeshBuilder& ind, Collision& col, float cx, float cz,
                        std::vector<Place>& places, std::vector<StaffSpec>& staff);
                        
-// Gun Store 1: block (cx, cz) ke beech. Dukaan ka muh -Z (uttar) ki taraf.
-void buildGunStore1(MeshBuilder& b, Collision& col, float cx, float cz,
-                    std::vector<Place>& places);
-                                               
-// Gun Store 2: city ke bahar, samtal pad par. (px, pz) = pad ka beech, gy = wahan ki zameen ki unchai.
-// Dukaan ka muh +X (purab) ki taraf.
-void buildGunStore2(MeshBuilder& b, Collision& col, float px, float pz, float gy,
-                    std::vector<Place>& places);
+// Gun Store 1: block (cx, cz) ke beech. Muh -Z (uttar). Andar se khokhla, saath me range wala hissa.
+void buildGunStore1(MeshBuilder& b, MeshBuilder& ind, Collision& col, float cx, float cz,
+                    std::vector<Place>& places, std::vector<StaffSpec>& staff);
+
+// Gun Store 2: city ke bahar, samtal pad par. (px, pz) = pad ka beech, gy = zameen ki unchai. Muh +X (purab).
+void buildGunStore2(MeshBuilder& b, MeshBuilder& ind, Collision& col, float px, float pz, float gy,
+                    std::vector<Place>& places, std::vector<StaffSpec>& staff);
                     
 // Player ka ghar: city ke bahar, samtal pad par. (px, pz) = pad ka beech, gy = wahan ki unchai.
 // Ghar ka muh -X (paschim) ki taraf. b = bahar ka dhancha, ind = andar ki cheezein (andar ki roshni me draw hoti hain).

@@ -4,6 +4,7 @@
 #include "Shader.h"
 #include "Input.h"
 #include "Collision.h"
+#include <algorithm>
 #include <functional>
 
 class Vehicle {
@@ -25,6 +26,17 @@ public:
     // Takkar ka asar: paidal ko lagi chot (speed) aur gaadi ki apni takkar
     float impactOn(Vec3 p, float radius) const;       // p par khada paidal is gaadi se takra raha hai? to gaadi ki speed
     float takeImpact() { float v = impact_; impact_ = 0.0f; return v; }
+    // ---- Gaadi ka HP ----
+    static constexpr float kDamageMinKmh = 60.0f; // is speed (km/h) ya upar takkar par hi damage
+    static constexpr float kDamageScale = 2.0f;   // damage ka multiplier (pehle 8.0f tha)
+    float maxHp = 300.0f;
+    float hp = 300.0f;
+    void damage(float d);                         // chot lagi: hp ghatao, bar dikhao
+    void addImpact(float v) { impact_ = std::max(impact_, v); }
+    bool wrecked() const { return hp <= 0.0f; }
+    void tick(float dt);                          // chot ka timer, kharab gaadi ki auto marammat
+    float hurtAge() const { return hurtT_; }      // > 0 = abhi chot lagi thi (bar dikhao)
+    float hpFrac() const { return std::max(0.0f, std::min(1.0f, hp / maxHp)); }
     void recolor(Vec3 color);        // gaadi ka rang badlo (car store me khareedne par)
         // Gaadi-gaadi takkar: dono ko alag karta hai aur speed badalta hai. True = takrayi.
     bool collideWith(Vehicle& other);
@@ -54,6 +66,8 @@ private:
     float roll_ = 0.0f;          // pahiye ka ghumav
     float pitch_ = 0.0f;         // dhalaan par jhukav (+ = naak upar)
     float impact_ = 0.0f;        // is frame ki sabse badi takkar ki speed
+    float hurtT_ = 0.0f, wreckT_ = 0.0f, smokeT_ = 0.0f;
+    Mesh smoke_;
     
     Mesh body_, wheel_;
 };

@@ -186,6 +186,14 @@ void NPCSystem::finishTurn(Car& c) {
 }
 
 void NPCSystem::stepCar(Car& c, float dt) {
+    c.v.tick(dt);
+    if (c.v.wrecked()) {                                      // kharab gaadi: ruk jao
+        c.speed *= std::exp(-3.0f * dt);
+        Vec3 wf(std::sin(c.yaw), 0.0f, std::cos(c.yaw));
+        c.pos = c.pos + wf * (c.speed * dt);
+        c.v.setPose(c.pos, c.yaw, c.speed, c.steer, dt);
+        return;
+    }
     float targetSpeed = c.cruise;
     float targetSteer = 0.0f;
 
@@ -292,6 +300,7 @@ void NPCSystem::stepCar(Car& c, float dt) {
             }
         }
         if (hitWall) {
+            c.v.addImpact(c.speed);                           // deewar se takkar ki chot
             c.speed *= 0.6f;
             c.stuck += dt;
         } else {
@@ -327,6 +336,7 @@ void NPCSystem::update(float dt) {
 
     for (Ped& p : peds_) {
         Vec3 base, f;
+        if (p.hurtT > 0.0f) p.hurtT -= dt;
 
         if (p.knockT > 0.0f) {
             // Gira hua: udta hua, phir padha hua, phir uthta hua
@@ -343,6 +353,10 @@ void NPCSystem::update(float dt) {
             keepOut(p);
             continue;
         }
+
+        // Behoshi se uthe: aadhi jaan, warna dheere dheere theek
+        if (p.hp <= 0.0f) p.hp = p.maxHp * 0.5f;
+        else if (p.hp < p.maxHp && p.hurtT <= 0.0f) p.hp = std::min(p.maxHp, p.hp + 4.0f * dt);
 
         // Aage gaadi ho to ruko
         pedPose(p, base, f);
@@ -372,6 +386,11 @@ void NPCSystem::update(float dt) {
         p.yaw += wrapPi(target - p.yaw) * (1.0f - std::exp(-8.0f * dt));
     }
 
+    for (Car& c : cars_) {                                    // traffic ki gaadiyon ko takkar ki chot
+        float imp = c.v.takeImpact();
+        if (imp * 3.6f >= Vehicle::kDamageMinKmh)
+            c.v.damage((imp - 4.0f) * Vehicle::kDamageScale);
+    }
     for (Car& c : cars_) stepCar(c, dt);
     // Traffic ki gaadiyan ek doosre ke andar se na guzrein
     auto sync = [](Car& c) { c.pos = c.v.pos(); c.speed = std::max(0.0f, c.v.speed()); };
@@ -390,6 +409,16 @@ void NPCSystem::update(float dt) {
 
     // Karmchari: tahalna aur paas aane par player ki taraf dekhna
     for (Staff& st : staff_) {
+        if (st.hurtT > 0.0f) st.hurtT -= dt;
+        if (st.knockT > 0.0f) {                               // gira hua: tahalna band
+            st.knockT -= dt;
+            st.fall = std::min(1.0f, (st.knockTotal - st.knockT) / 0.3f) *
+                      std::min(1.0f, std::max(0.0f, st.knockT) / 1.2f);
+            if (st.knockT <= 0.0f && st.hp <= 0.0f) st.hp = st.maxHp * 0.5f;
+            continue;
+        }
+        st.fall = 0.0f;
+        if (st.hp < st.maxHp && st.hurtT <= 0.0f) st.hp = std::min(st.maxHp, st.hp + 4.0f * dt);
         if (st.s.patrol) {
             Vec3 tgt = st.toB ? st.s.patrolTo : st.s.pos;
             Vec3 d = tgt - st.pos;
@@ -428,6 +457,7 @@ void NPCSystem::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd, in
 
       for (Ped& p : peds_) {
                 if (!fr.visible(p.pos + Vec3(0.0f, 1.0f, 0.0f), 2.5f, camPos, cullDistance)) continue;
+        if (occluded && occluded(p.pos + Vec3(-0.6f, 0.0f, -0.6f), p.pos + Vec3(0.6f, 1.9f, 0.6f))) continue;
 
         // fall = 0 khada, 1 = aage ki taraf muh ke bal zameen par
         Mat4 base = Mat4::translate(p.pos) * Mat4::rotateY(p.yaw)
@@ -447,6 +477,7 @@ void NPCSystem::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd, in
 
     for (Car& c : cars_) {
                 if (!fr.visible(c.pos + Vec3(0.0f, 1.0f, 0.0f), 3.5f, camPos, cullDistance + 25.0f)) continue;
+        if (occluded && occluded(c.pos + Vec3(-2.3f, 0.0f, -2.3f), c.pos + Vec3(2.3f, 2.0f, 2.3f))) continue;
         c.v.draw(sh, vp, gen);
     }
 }
@@ -495,10 +526,30 @@ void NPCSystem::checkHits(Vec3 vpos, Vec3 vfwd, float vspeed) {
             if (sp > 14.0f) v = v * (14.0f / sp);
 
             p.kvel = v;
-            p.knockT = 3.5f;
+            p.hp -= (std::fabs(vspeed) - 2.0f) * 9.0f;                 // jaan ghati
+            if (p.hp < 0.0f) p.hp = 0.0f;
+            p.hurtT = 6.0f;
+            p.knockT = (p.hp <= 0.0f) ? 12.0f : 3.5f;                  // jaan khatam: 12 sec behosh
             p.knockAge = 0.0f;
-            p.yaw = std::atan2(v.x, v.z);               // udte hue usi taraf muh
+            p.yaw = std::atan2(v.x, v.z);                              // udte hue usi taraf muh
             break;
+        }
+    }
+
+    // Dukaan ke karmchari (agar gaadi andar aa jaye)
+    if (fast) {
+        for (Staff& st : staff_) {
+            if (st.knockT > 0.0f) continue;
+            for (int k = 0; k < 3; k++) {
+                Vec3 d = st.pos - c[k];
+                d.y = 0.0f;
+                if (length(d) >= 1.4f) continue;
+                st.hp -= (std::fabs(vspeed) - 2.0f) * 9.0f;
+                st.hurtT = 6.0f;
+                if (st.hp <= 0.0f) { st.hp = 0.0f; st.knockTotal = st.knockT = 12.0f; }
+                else               { st.knockTotal = st.knockT = 2.0f; }  // halka dhakka: gir kar uthta hai
+                break;
+            }
         }
     }
 }
@@ -586,11 +637,7 @@ void NPCSystem::keepOut(Ped& p) {
 
 // Koi (x, z) point imaarat/palm ke andar hai?
 static bool pointInBoxes(const Collision* col, float x, float z, float margin) {
-    for (const AABB& b : col->boxes()) {
-        if (x > b.mn.x - margin && x < b.mx.x + margin &&
-            z > b.mn.z - margin && z < b.mx.z + margin) return true;
-    }
-    return false;
+    return col->pointInside(x, z, margin);
 }
 
 void NPCSystem::enforceBounds() {
@@ -724,10 +771,10 @@ void NPCSystem::drawStaff(ShaderLib& sh, const Mat4& vp, Vec3 camPos, int gen,
             s.setMat4("uModel", model);
             m.draw(gen);
         };
-        Mat4 base = Mat4::translate(st.pos) * Mat4::rotateY(st.yaw);
+        Mat4 base = Mat4::translate(st.pos) * Mat4::rotateY(st.yaw) * Mat4::rotateX(st.fall * 1.5708f);
         dm(bodies_[st.s.variant % 6], base);
 
-        float swing = (st.s.patrol && st.pause <= 0.0f) ? std::sin(st.phase) * 0.7f : 0.0f;
+        float swing = (st.fall < 0.001f && st.s.patrol && st.pause <= 0.0f) ? std::sin(st.phase) * 0.7f : 0.0f;
         Mesh& leg = legs_[st.s.variant & 1];
         for (int sg = -1; sg <= 1; sg += 2) {
             float ang = (sg < 0) ? swing : -swing;
@@ -742,6 +789,7 @@ void NPCSystem::drawStaff(ShaderLib& sh, const Mat4& vp, Vec3 camPos, int gen,
     for (const Staff& st : staff_) {
         if (st.s.indoor) continue;
         if (!fr.visible(st.pos + Vec3(0.0f, 1.0f, 0.0f), 2.5f, camPos, 70.0f)) continue;
+        if (occluded && occluded(st.pos + Vec3(-0.6f, 0.0f, -0.6f), st.pos + Vec3(0.6f, 1.9f, 0.6f))) continue;
         drawOne(st);
     }
 
@@ -751,10 +799,33 @@ void NPCSystem::drawStaff(ShaderLib& sh, const Mat4& vp, Vec3 camPos, int gen,
     for (const Staff& st : staff_) {
         if (!st.s.indoor) continue;
         if (!fr.visible(st.pos + Vec3(0.0f, 1.0f, 0.0f), 2.5f, camPos, 70.0f)) continue;
+        if (occluded && occluded(st.pos + Vec3(-0.6f, 0.0f, -0.6f), st.pos + Vec3(0.6f, 1.9f, 0.6f))) continue;
         drawOne(st);
     }
     s.setVec3("uAmbient", restoreAmbient);
     s.setVec3("uSunColor", restoreSun);
+}
+
+void NPCSystem::collectBars(Vec3 camPos, std::vector<HpBar>& out) const {
+    for (const Ped& p : peds_) {
+        if (p.hurtT <= 0.0f && p.knockT <= 0.0f) continue;
+        if (length(p.pos - camPos) > 28.0f) continue;
+        float a = p.knockT > 0.0f ? 1.0f : std::min(1.0f, p.hurtT);
+        out.push_back({p.pos + Vec3(0.0f, p.fall > 0.5f ? 0.9f : 2.2f, 0.0f),
+                       std::max(0.0f, p.hp) / p.maxHp, a, 1.0f});
+    }
+    for (const Staff& st : staff_) {
+        if (st.hurtT <= 0.0f && st.knockT <= 0.0f) continue;
+        if (length(st.pos - camPos) > 28.0f) continue;
+        float a = st.knockT > 0.0f ? 1.0f : std::min(1.0f, st.hurtT);
+        out.push_back({st.pos + Vec3(0.0f, st.fall > 0.5f ? 0.9f : 2.2f, 0.0f),
+                       std::max(0.0f, st.hp) / st.maxHp, a, 1.0f});
+    }
+    for (const Car& c : cars_) {
+        if (c.v.hurtAge() <= 0.0f) continue;
+        if (length(c.pos - camPos) > 45.0f) continue;
+        out.push_back({c.pos + Vec3(0.0f, 2.6f, 0.0f), c.v.hpFrac(), std::min(1.0f, c.v.hurtAge()), 2.4f});
+    }
 }
 
 

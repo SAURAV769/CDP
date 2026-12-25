@@ -6,6 +6,8 @@
 #include "Vehicle.h"
 #include "Collision.h"
 #include "Places.h"
+#include "HpBar.h"
+#include <functional>
 
 class TrafficSignals;
 
@@ -38,8 +40,11 @@ public:
     // shaders.world pehle se use() + lights set hone chahiye (World::draw ke baad)
     void draw(ShaderLib& shaders, const Mat4& viewProj, Vec3 camPos, Vec3 camForward,
               int contextGeneration);
+    // Chot khaye hue log/karmchari/gaadiyon ke sir ke upar ke HP bar
+    void collectBars(Vec3 camPos, std::vector<HpBar>& out) const;
 
     float cullDistance = 85.0f;   // isse door wale draw nahi hote
+    std::function<bool(Vec3, Vec3)> occluded;     // dabba imaarat ke peeche chhupa hai? (World ne bhara)
 
 private:
     struct Ped {
@@ -49,6 +54,8 @@ private:
         int sign = 1;              // +1 ya -1 (ghadi ki disha / ulti)
         int variant = 0;
         float phase = 0, yaw = 0;
+        float hp = 100.0f, maxHp = 100.0f;
+        float hurtT = 0.0f;            // > 0 = abhi chot lagi thi
         Vec3 pos;
         Vec3 off;              // footpath se hat gaya (dhakke ke baad)
         Vec3 kvel;             // dhakke ki speed
@@ -98,6 +105,8 @@ private:
         float phase = 0.0f;
         float pause = 0.0f;
         bool toB = true;
+        float hp = 100.0f, maxHp = 100.0f, hurtT = 0.0f;
+        float knockT = 0.0f, knockTotal = 0.0f, fall = 0.0f;
     };
     std::vector<Staff> staff_;
     const Collision* world_ = nullptr;

@@ -47,6 +47,8 @@ void Vehicle::init(Vec3 pos, float yaw, Vec3 color) {
     speed_ = 0.0f;
     steer_ = 0.0f;
     roll_ = 0.0f;
+    hp = maxHp;
+    hurtT_ = wreckT_ = 0.0f;
     buildMeshes(color);
 }
 
@@ -71,6 +73,10 @@ void Vehicle::buildMeshes(Vec3 color) {
     MeshBuilder w;
     addWheel(w);
     wheel_.set(w);
+
+    MeshBuilder sm;                                   // dhuan ka gola
+    sm.addBox(Vec3(0, 0, 0), Vec3(0.6f, 0.6f, 0.6f), Vec3(0.30f, 0.30f, 0.33f));
+    smoke_.set(sm);
 }
 
 Vec3 Vehicle::exitPoint() const {
@@ -84,6 +90,10 @@ void Vehicle::update(float dt, const Input& in, bool driven, const Collision& co
     bool handbrake = driven && in.down(BTN_JUMP);
     bool boost = driven && in.down(BTN_SPRINT);
 
+    tick(dt);
+    const bool broken = (hp <= 0.0f);                // kharab gaadi: chal nahi sakti
+    if (broken) { throttle = 0.0f; steerIn = 0.0f; handbrake = false; boost = false; }
+
     float vmax = boost ? maxSpeed * 1.35f : maxSpeed;
     float acc = boost ? accel * 1.5f : accel;
 
@@ -95,7 +105,7 @@ void Vehicle::update(float dt, const Input& in, bool driven, const Collision& co
         if (speed_ > 0.5f) speed_ -= brake * dt;
         else speed_ += throttle * accel * 0.6f * std::max(0.0f, 1.0f + speed_ / reverseMax) * dt;
     } else {
-        float d = (driven ? 3.0f : 9.0f) * dt;                    // koi gas nahi: dheere ruko
+        float d = ((driven && !broken) ? 3.0f : 9.0f) * dt;       // koi gas nahi: dheere ruko
         if (speed_ > d) speed_ -= d;
         else if (speed_ < -d) speed_ += d;
         else speed_ = 0.0f;
@@ -178,6 +188,17 @@ void Vehicle::draw(ShaderLib& sh, const Mat4& vp, int gen) {
                    * Mat4::rotateY(front ? -steer_ : 0.0f)
                    * Mat4::rotateX(roll_);
             drawMesh(wheel_, m);
+        }
+    }
+
+    // Bahut chot lagi ho to dhuan
+    if (hp < maxHp * 0.3f) {
+        for (int k = 0; k < 3; k++) {
+            float ph = std::fmod(smokeT_ * 0.8f + k * 0.33f, 1.0f);
+            float sc = 0.4f + ph * 0.9f;
+            Mat4 m = base * Mat4::translate(Vec3(0.25f * (k - 1), 1.0f + ph * 2.2f, 1.7f))
+                   * Mat4::scale(Vec3(sc, sc, sc));
+            drawMesh(smoke_, m);
         }
     }
 }
@@ -289,5 +310,23 @@ float Vehicle::impactOn(Vec3 p, float radius) const {
 void Vehicle::recolor(Vec3 color) {
     body_.release();             // purane GL buffers hatao (agar bane hon)
     wheel_.release();
+    smoke_.release();
     buildMeshes(color);
+}
+
+void Vehicle::damage(float d) {
+    if (d <= 0.0f) return;
+    hp = std::max(0.0f, hp - d);
+    hurtT_ = 6.0f;
+}
+
+void Vehicle::tick(float dt) {
+    if (hurtT_ > 0.0f) hurtT_ -= dt;
+    smokeT_ += dt;
+    if (hp <= 0.0f) {
+        wreckT_ += dt;
+        if (wreckT_ > 12.0f) { hp = maxHp * 0.5f; wreckT_ = 0.0f; }     // 12 second baad auto marammat
+    } else {
+        wreckT_ = 0.0f;
+    }
 }

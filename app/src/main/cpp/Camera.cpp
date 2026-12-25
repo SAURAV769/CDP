@@ -1,3 +1,4 @@
+#include <cstring>
 #include "Camera.h"
 #include "Input.h"
 #include <algorithm>
@@ -26,6 +27,10 @@ Vec3 Camera::focus() const {
 Vec3 Camera::eye() const {
     if (ovr_) return ovrEye_;
 
+    // Wahi input to wahi jawab: collision ka kharcha har baar nahi
+    const float key[8] = {smooth_.x, smooth_.y, smooth_.z, yaw_, pitch_, distance, focusHeight, minEyeHeight};
+    if (eyeOk_ && std::memcmp(key, eyeKey_, sizeof(key)) == 0) return eyeCache_;
+
     float cp = std::cos(pitch_);
     Vec3 dir(std::sin(yaw_) * cp, std::sin(pitch_), std::cos(yaw_) * cp);
     Vec3 f = focus();
@@ -45,6 +50,10 @@ Vec3 Camera::eye() const {
 
     float minY = groundFn ? groundFn(e.x, e.z) + 0.6f : minEyeHeight;
     if (e.y < minY) e.y = minY;
+
+    std::memcpy(eyeKey_, key, sizeof(key));
+    eyeCache_ = e;
+    eyeOk_ = true;
     return e;
 }
 

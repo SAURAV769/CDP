@@ -8,6 +8,9 @@
 #include "Input.h"
 #include "Story.h"
 #include "Places.h"
+#include "HpBar.h"
+
+struct DbgLine { Vec3 a, b, c; };         // debug camera ki line (duniya ke coordinates, rang)
 
 // Main har frame ye bharke deta hai
 struct Hud {
@@ -21,11 +24,22 @@ struct Hud {
     const std::vector<Place>* places = nullptr;
     int placeNear = -1;       // paidal player kis jagah ke darwaze par (-1 = koi nahi)
     int placeOpen = -1;       // kaunsi jagah ka panel khula hai (-1 = koi nahi)        
-    float health = 100.0f;
+    float health = 250.0f;
+    float maxHealth = 250.0f;
+    float carHp = -1.0f;                      // gaadi chala rahe ho to 0 se 1, warna -1
+    const std::vector<HpBar>* bars = nullptr;
+    const Mat4* barVP = nullptr;
+    float fovY = 1.05f;
     bool dead = false;
     float deadT = 0.0f;           // maut ke baad kitne second
     float hurt = 0.0f;            // chot lagne par laal chamak (1 se 0)
     float fade = 0.0f;            // 0 = saaf, 1 = kaali screen
+    bool dbgOn = false;
+    bool occOn = true;
+    int dbgDrawn = 0, dbgFrustum = 0, dbgOccl = 0, dbgFar = 0;
+    int dbgObjTested = 0, dbgObjOcc = 0;
+    const std::vector<DbgLine>* dbgLines = nullptr;
+    const Mat4* dbgVP = nullptr;
     int cash = 0;
     int shopSel = 0;                  // car store me kaun si gaadi chuni hai (0, 1, 2)
     const char* shopName = "";
@@ -71,6 +85,10 @@ private:
     void drawPanels(const Story& story, const Hud& hud);
     void drawDialogue(const Story& story, bool cutscene);
     void drawPlacePanel(const Hud& hud);
+    void drawDebug(const Hud& hud);
+    void drawDebugButtons(const Hud& hud);
+    void hpBar(float x, float y, float w, float h, float frac, float alpha);
+    void drawWorldBars(const Hud& hud);
     
     Shader sh_;
     GLuint vao_ = 0, vbo_ = 0;

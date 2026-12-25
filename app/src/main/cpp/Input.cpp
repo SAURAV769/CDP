@@ -2,27 +2,63 @@
 #include <cmath>
 
 // ---------- Button layout (screen height ke hisab se, har phone par same feel) ----------
-float Input::buttonX(Btn b, int w, int h) {
+float Input::buttonX(Btn b, int w, int h, bool drive) {
     float u = (float)h;
+    if (!drive) {
+        switch (b) {
+            case BTN_ACTION: return (float)w - 0.18f * u;
+            case BTN_JUMP:   return (float)w - 0.40f * u;
+            default:         return (float)w - 0.14f * u;   // SPRINT
+        }
+    }
     switch (b) {
-        case BTN_ACTION: return (float)w - 0.18f * u;
-        case BTN_JUMP:   return (float)w - 0.40f * u;
-        default:         return (float)w - 0.14f * u;   // SPRINT
+        case BTN_ACTION: return (float)w - 0.10f * u;       // EXIT
+        case BTN_JUMP:   return (float)w - 0.30f * u;       // DRIFT
+        case BTN_SPRINT: return (float)w - 0.10f * u;       // BOOST
+        case BTN_GAS:    return (float)w - 0.14f * u;
+        case BTN_BRAKE:  return (float)w - 0.38f * u;
+        case BTN_LEFT:   return 0.14f * u;
+        default:         return 0.36f * u;                  // RIGHT
     }
 }
 
-float Input::buttonY(Btn b, int w, int h) {
+float Input::buttonY(Btn b, int w, int h, bool drive) {
     (void)w;
     float u = (float)h;
+    if (!drive) {
+        switch (b) {
+            case BTN_ACTION: return u - 0.30f * u;
+            case BTN_JUMP:   return u - 0.14f * u;
+            default:         return u - 0.55f * u;          // SPRINT
+        }
+    }
     switch (b) {
-        case BTN_ACTION: return u - 0.30f * u;
-        case BTN_JUMP:   return u - 0.14f * u;
-        default:         return u - 0.55f * u;          // SPRINT
+        case BTN_ACTION: return 0.54f * u;
+        case BTN_JUMP:   return 0.62f * u;
+        case BTN_SPRINT: return 0.68f * u;
+        case BTN_GAS:    return 0.87f * u;
+        case BTN_BRAKE:  return 0.88f * u;
+        default:         return 0.80f * u;                  // LEFT, RIGHT
     }
 }
 
-float Input::buttonRadius(Btn b, int h) {
-    return (b == BTN_ACTION ? 0.10f : 0.08f) * (float)h;
+float Input::buttonRadius(Btn b, int h, bool drive) {
+    float u = (float)h;
+    if (!drive) return (b == BTN_ACTION ? 0.10f : 0.08f) * u;
+    switch (b) {
+        case BTN_GAS:    return 0.12f * u;
+        case BTN_BRAKE:  return 0.09f * u;
+        case BTN_LEFT:
+        case BTN_RIGHT:  return 0.10f * u;
+        case BTN_JUMP:   return 0.075f * u;
+        default:         return 0.07f * u;                  // ACTION, SPRINT
+    }
+}
+
+void Input::setDriveMode(bool d) {
+    if (d == drive_) return;
+    drive_ = d;
+    releaseAll();                       // mode badalte hi pakde hue sab touch chhod do
 }
 
 // ---------- Event handling ----------
@@ -68,13 +104,22 @@ bool Input::handleEvent(AInputEvent* ev, int w, int h) {
 }
 
 void Input::pointerDown(int id, float x, float y) {
+    {
+        float bx, by, bw, bh;
+        debugButtonRect(screenW_, screenH_, bx, by, bw, bh);
+        if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) { pendingDbg_ = true; return; }
+        occButtonRect(screenW_, screenH_, bx, by, bw, bh);
+        if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) { pendingOcc_ = true; return; }
+    }
+
     // 1) Pehle buttons check karo (thoda bada hit area, thumb ke liye)
     for (int i = 0; i < BTN_COUNT; i++) {
         Btn b = (Btn)i;
+        if (!buttonActive(b, drive_)) continue;
         if (btnId_[i] >= 0) continue;
-        float dx = x - buttonX(b, screenW_, screenH_);
-        float dy = y - buttonY(b, screenW_, screenH_);
-        float r = buttonRadius(b, screenH_) * 1.25f;
+        float dx = x - buttonX(b, screenW_, screenH_, drive_);
+        float dy = y - buttonY(b, screenW_, screenH_, drive_);
+        float r = buttonRadius(b, screenH_, drive_) * (drive_ ? 1.1f : 1.25f);
         if (dx * dx + dy * dy <= r * r) {
             btnId_[i] = id;
             down_[i] = true;
@@ -84,7 +129,7 @@ void Input::pointerDown(int id, float x, float y) {
     }
 
     // 2) Left side = floating joystick
-    if (x < (float)screenW_ * 0.45f && joyId_ < 0) {
+    if (!drive_ && x < (float)screenW_ * 0.45f && joyId_ < 0) {
         joyId_ = id;
         joyBaseX_ = joyKnobX_ = x;
         joyBaseY_ = joyKnobY_ = y;
@@ -166,6 +211,16 @@ void Input::updateJoystick(float x, float y) {
 // ---------- Frame update ----------
 void Input::update(float dt) {
     (void)dt;
+    if (drive_) {
+        // Gaadi: buttons se steering aur gas/brake (steering dheere dheere)
+        float tx = (down_[BTN_RIGHT] ? 1.0f : 0.0f) - (down_[BTN_LEFT] ? 1.0f : 0.0f);
+        float ty = (down_[BTN_GAS] ? 1.0f : 0.0f) - (down_[BTN_BRAKE] ? 1.0f : 0.0f);
+        moveX_ += (tx - moveX_) * (1.0f - std::exp(-9.0f * dt));
+        moveY_ = ty;
+    }
+    dbgFlag_ = pendingDbg_;
+    occFlag_ = pendingOcc_;
+    pendingDbg_ = pendingOcc_ = false;
     // Event thread me jama hua data is frame ke liye "final" karo
     lookX_ = pendingLookX_;
     lookY_ = pendingLookY_;
