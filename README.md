@@ -7,7 +7,7 @@ Native Android OpenGL ES 3.0 game (`com.cdp.game`).
 
 Direct `.apk` download :
 
-- **[Download CDP.apk](https://github.com/SAURAV769/CDP/releases/download/latest/CDP.apk)**
+- **[Download Latest CDP.apk](https://github.com/SAURAV769/CDP/releases/latest/download/CDP.apk)**
 - All builds: [Releases](https://github.com/SAURAV769/CDP/releases)
 
 

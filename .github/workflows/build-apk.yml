@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   build:
@@ -77,12 +78,61 @@ jobs:
           name: CDP-APK
           path: CDP.apk
 
+      - name: Determine release tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            REL_TAG="${{ github.ref_name }}"
+            REL_NAME="CDP ${{ github.ref_name }}"
+          else
+            BASE_TAG="v${APP_VERSION_NAME}"
+            if gh release view "$BASE_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+              REL_TAG="${BASE_TAG}-b${GITHUB_RUN_NUMBER}"
+            else
+              REL_TAG="$BASE_TAG"
+            fi
+            REL_NAME="CDP ${REL_TAG}"
+          fi
+          echo "REL_TAG=$REL_TAG" >> "$GITHUB_ENV"
+          echo "REL_NAME=$REL_NAME" >> "$GITHUB_ENV"
+          echo "Publishing release: $REL_NAME (tag: $REL_TAG)"
+
       - name: Publish APK to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'CDP Latest Build' }}
+          tag_name: ${{ env.REL_TAG }}
+          name: ${{ env.REL_NAME }}
           body: "Version: `${{ env.APP_VERSION_NAME }}` (`versionCode: ${{ env.APP_VERSION_CODE }}`) — Signing: `${{ env.SIGNING_MODE }}` — Commit: `${{ github.sha }}`"
           files: CDP.apk
           prerelease: false
           make_latest: true
+
+      - name: Publish APK to GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ~/.m2
+          cat << EOF > ~/.m2/settings.xml
+          <settings>
+            <servers>
+              <server>
+                <id>github</id>
+                <username>${{ github.actor }}</username>
+                <password>${GITHUB_TOKEN}</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+          REPO_LOWER=$(printf '%s' "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          PKG_VERSION="${REL_TAG#v}"
+          echo "Publishing Maven package com.cdp.game:cdp:${PKG_VERSION} to ${REPO_LOWER}"
+          mvn -B deploy:deploy-file \
+            -DgroupId=com.cdp.game \
+            -DartifactId=cdp \
+            -Dversion="${PKG_VERSION}" \
+            -Dpackaging=apk \
+            -DgeneratePom=true \
+            -Dfile=CDP.apk \
+            -DrepositoryId=github \
+            -Durl="https://maven.pkg.github.com/${REPO_LOWER}"
