@@ -236,6 +236,7 @@ struct Game {
         deadT = 0.0f;
         hurtCd = 1.0f;
         fadeIn = 1.0f;
+        npcs.clearWanted();
         autoSave();
     }
 
@@ -288,10 +289,20 @@ struct Game {
         cars[2].init(Vec3(-53.3f, 0, 30),   0.0f,        Vec3(0.98f, 0.82f, 0.15f));
         cars[3].init(Vec3( 53.3f, 0, -40),  PI,          Vec3(0.95f, 0.45f, 0.70f));
         cars[4].init(Vec3( 22.0f, 0, 5.3f),  PI * 0.5f,  Vec3(0.92f, 0.92f, 0.95f));
-        cars[5].init(Vec3(-30.0f, 0, -5.3f), -PI * 0.5f, Vec3(0.55f, 0.35f, 0.90f));
+        // Police car near hospital area - drivable with round wheels
+        cars[5].init(Vec3(-71.5f, 0, 68.5f), 0.0f, Vec3(0.08f, 0.08f, 0.09f));
         
         npcs.init();
         npcs.addStaff(world.staff());
+        // Police officers: spawn near some locations.
+        // We'll spawn 2 police at the hospital area and 2 near the main road, patrolling.
+        std::vector<Vec3> policePos = {
+            Vec3(-72.0f, 0.0f, 69.0f),        // near hospital
+            Vec3( 68.0f, 0.0f, -68.0f),       // near main road intersection
+            Vec3( 20.0f, 0.0f,  15.0f),       // near downtown
+            Vec3(-25.0f, 0.0f, -20.0f)        // near another area
+        };
+        npcs.addPolice(policePos);
         lights.init();
         signals.init();
         npcs.setSignals(&signals);        
@@ -474,6 +485,7 @@ struct Game {
         
 
          npcs.setPlayerPos(driving ? Vec3(100000.0f, 0.0f, 100000.0f) : player.pos());
+         npcs.setFocusPos(focus);
 
         // Paidal player gaadiyon aur logon ke andar se nahi nikal sakta
         if (!driving && !cut) {
@@ -515,6 +527,10 @@ struct Game {
 
             // 2) Gaadi chalate waqt takkar
             if (driving && impacts[drivingCar] > 8.0f) hurt((impacts[drivingCar] - 8.0f) * 2.5f);
+
+            // 2b) Police ka hamla
+            float pdmg = npcs.takePoliceDamage();
+            if (pdmg > 0.0f) hurt(pdmg);
 
             // 3) 6 second kuch na lage to dheere dheere theek
             if (!dead && health < kPlayerMaxHp && sinceHurt > 6.0f)
@@ -560,6 +576,7 @@ struct Game {
             Vec3 camFwd = normalize(cFocus - cEye);
             if (!indoorCam) npcs.draw(shaders, vp, cEye, camFwd, gen);
             npcs.drawStaff(shaders, vp, cEye, gen, world.lastAmbient(), world.lastSunColor());
+            if (!indoorCam) npcs.drawPolice(shaders, vp, cEye, gen);
             if (drivingCar < 0) player.draw(shaders, vp, gen);
             if (!indoorCam) {
                 lights.draw(shaders, vp, cEye, camFwd, gen, world.nightFactor(),
@@ -617,6 +634,7 @@ struct Game {
             hud.hurt = std::max(0.0f, hurtFlash);
             hud.fade = fadeValue();
             hud.cash = cash;
+            hud.wanted = npcs.wantedLevel();
             hud.shopSel = carSel;
             hud.shopName = kCarOpts[carSel].name;
             hud.shopPrice = kCarOpts[carSel].price;

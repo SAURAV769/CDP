@@ -41,6 +41,7 @@ struct Hud {
     const std::vector<DbgLine>* dbgLines = nullptr;
     const Mat4* dbgVP = nullptr;
     int cash = 0;
+    int wanted = 0;
     int shopSel = 0;                  // car store me kaun si gaadi chuni hai (0, 1, 2)
     const char* shopName = "";
     int shopPrice = 0;

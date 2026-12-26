@@ -8,6 +8,19 @@
 #include <cmath>
 
 static const float PI = 3.14159265f;
+
+static const float kPoliceLightSpeed = 7.0f;
+
+static PoliceLightState toggleLightState(PoliceLightState current, float& timer, float dt) {
+    timer += dt * kPoliceLightSpeed;
+    if (timer >= 1.0f) {
+        timer -= 1.0f;
+        return (current == PoliceLightState::BLUE_FLASH)
+            ? PoliceLightState::RED_FLASH
+            : PoliceLightState::BLUE_FLASH;
+    }
+    return (current == PoliceLightState::OFF) ? PoliceLightState::BLUE_FLASH : current;
+}
 static const int IX[4] = {0, 1, 0, -1};     // dir ke hisaab se chaurahe ka index badlav
 static const int IZ[4] = {1, 0, -1, 0};
 static const float kLane = 3.0f;            // sadak ki beech-line se lane ki doori
@@ -70,6 +83,61 @@ void NPCSystem::init(int pedCount, int carCount) {
         l.addBox(Vec3(0, 0.45f, 0), Vec3(0.20f, 0.70f, 0.24f), pants[p]);
         l.addBox(Vec3(0, 0.05f, 0.03f), Vec3(0.22f, 0.10f, 0.30f), Vec3(0.95f, 0.95f, 0.95f));
         legs_[p].set(l);
+    }
+
+    // Police officer uniform: dark navy shirt, black belt, gold badge & epaulets, peaked cap, baton
+    {
+        const Vec3 navy(0.08f, 0.18f, 0.44f);
+        const Vec3 navyDark(0.05f, 0.11f, 0.28f);
+        const Vec3 black(0.07f, 0.07f, 0.09f);
+        const Vec3 gold(0.96f, 0.80f, 0.18f);
+        const Vec3 skin(0.84f, 0.64f, 0.48f);
+        const Vec3 collar(0.92f, 0.94f, 0.98f);
+
+        MeshBuilder pb;
+        // Torso + collar + tie
+        pb.addBox(Vec3(0, 1.12f, 0), Vec3(0.52f, 0.62f, 0.30f), navy);
+        pb.addBox(Vec3(0, 1.40f, 0.04f), Vec3(0.24f, 0.08f, 0.26f), collar);
+        pb.addBox(Vec3(0, 1.24f, 0.155f), Vec3(0.06f, 0.28f, 0.03f), navyDark);
+        // Black belt + gold buckle
+        pb.addBox(Vec3(0, 0.84f, 0), Vec3(0.54f, 0.09f, 0.32f), black);
+        pb.addBox(Vec3(0, 0.84f, 0.165f), Vec3(0.11f, 0.08f, 0.03f), gold);
+        // Gold badge (left chest) + pocket flap (right chest)
+        pb.addBox(Vec3(-0.13f, 1.24f, 0.158f), Vec3(0.09f, 0.10f, 0.025f), gold);
+        pb.addBox(Vec3(0.13f, 1.24f, 0.155f), Vec3(0.12f, 0.04f, 0.02f), navyDark);
+        // Shoulder epaulets
+        pb.addBox(Vec3(-0.23f, 1.43f, 0), Vec3(0.13f, 0.04f, 0.16f), gold);
+        pb.addBox(Vec3(0.23f, 1.43f, 0), Vec3(0.13f, 0.04f, 0.16f), gold);
+        // Arms (sleeves + skin hands)
+        for (int s = -1; s <= 1; s += 2) {
+            pb.addBox(Vec3(0.35f * s, 1.24f, 0), Vec3(0.15f, 0.32f, 0.17f), navy);
+            pb.addBox(Vec3(0.35f * s, 0.97f, 0), Vec3(0.12f, 0.22f, 0.14f), skin);
+        }
+        // Police baton / lathi in right hand
+        pb.addBox(Vec3(0.36f, 0.86f, 0.20f), Vec3(0.05f, 0.05f, 0.44f), black);
+        // Head
+        pb.addBox(Vec3(0, 1.63f, 0), Vec3(0.30f, 0.30f, 0.30f), skin);
+        // Peaked police cap (navy crown + black band + black visor + gold emblem)
+        pb.addBox(Vec3(0, 1.80f, 0), Vec3(0.34f, 0.07f, 0.34f), black);
+        pb.addBox(Vec3(0, 1.88f, -0.01f), Vec3(0.38f, 0.10f, 0.38f), navyDark);
+        pb.addBox(Vec3(0, 1.77f, 0.21f), Vec3(0.32f, 0.03f, 0.16f), black);
+        pb.addBox(Vec3(0, 1.88f, 0.185f), Vec3(0.09f, 0.08f, 0.025f), gold);
+        policeBody_.set(pb);
+
+        // Dark navy police trousers + black boots
+        MeshBuilder pl;
+        pl.addBox(Vec3(0, 0.45f, 0), Vec3(0.21f, 0.70f, 0.25f), navyDark);
+        pl.addBox(Vec3(0, 0.05f, 0.03f), Vec3(0.23f, 0.11f, 0.32f), black);
+        policeLegs_.set(pl);
+
+        // Flashing beacon markers (above cap when chasing)
+        MeshBuilder lr;
+        lr.addBox(Vec3(0, 2.08f, 0), Vec3(0.18f, 0.09f, 0.18f), Vec3(1.0f, 0.12f, 0.12f));
+        policeLightRed_.set(lr);
+
+        MeshBuilder lb;
+        lb.addBox(Vec3(0, 2.08f, 0), Vec3(0.18f, 0.09f, 0.18f), Vec3(0.15f, 0.55f, 1.0f));
+        policeLightBlue_.set(lb);
     }
 
     // Log: footpath par ghoomte hue
@@ -445,6 +513,110 @@ void NPCSystem::update(float dt) {
                 st.yaw += wrapPi(std::atan2(d.x, d.z) - st.yaw) * (1.0f - std::exp(-4.0f * dt));
         }
     }
+
+    // Police wanted system + chase/attack AI
+    bool anyCopNear = false;
+    if (wantedLevel_ > 0) {
+        dispatchTimer_ -= dt;
+        int wantCount = std::min(1 + wantedLevel_, 5);
+        int activeClose = 0;
+        for (const PolicePed& cop : policePeds_) {
+            Vec3 d = focusPos_ - cop.pos;
+            d.y = 0.0f;
+            float dist = length(d);
+            if (dist < 42.0f) activeClose++;
+            if (dist < 16.0f && cop.knockT <= 0.0f) anyCopNear = true;
+        }
+        if (dispatchTimer_ <= 0.0f && (activeClose < wantCount)) {
+            spawnPoliceNear(focusPos_, wantCount - activeClose);
+            dispatchTimer_ = 4.0f;
+        }
+        if (!anyCopNear) {
+            wantedTimer_ -= dt;
+            if (wantedTimer_ <= 0.0f) {
+                clearWanted();
+            }
+        } else {
+            wantedTimer_ = std::max(wantedTimer_, 15.0f + 5.0f * wantedLevel_);
+        }
+    }
+
+    for (size_t i = 0; i < policePeds_.size(); ) {
+        PolicePed& cop = policePeds_[i];
+        if (cop.hurtT > 0.0f) cop.hurtT -= dt;
+        if (cop.attackCd > 0.0f) cop.attackCd -= dt;
+
+        if (cop.knockT > 0.0f) {
+            cop.knockT -= dt;
+            cop.knockAge += dt;
+            cop.pos = cop.pos + cop.kvel * dt;
+            cop.kvel = cop.kvel * std::exp(-3.0f * dt);
+            cop.fall = std::min(1.0f, cop.knockAge / 0.3f) *
+                       std::min(1.0f, std::max(0.0f, cop.knockT) / 1.2f);
+            float hop = (cop.knockAge < 0.6f) ? 0.5f * std::sin(cop.knockAge / 0.6f * PI) : 0.0f;
+            cop.pos.y = hop + 0.16f * cop.fall;
+            keepOutPolice(cop);
+            if (cop.knockT <= 0.0f) {
+                cop.pos.y = 0.0f;
+                cop.fall = 0.0f;
+                if (cop.hp <= 0.0f) cop.hp = cop.maxHp * 0.6f;
+            }
+            ++i;
+            continue;
+        }
+
+        cop.pos.y = 0.0f;
+        cop.fall = 0.0f;
+        if (cop.hp < cop.maxHp && cop.hurtT <= 0.0f)
+            cop.hp = std::min(cop.maxHp, cop.hp + 4.0f * dt);
+
+        if (wantedLevel_ > 0) {
+            cop.isArmed = true;
+            cop.lightState = toggleLightState(cop.lightState, cop.lightTimer, dt);
+            Vec3 d = focusPos_ - cop.pos;
+            d.y = 0.0f;
+            float dist = length(d);
+            if (dist > 0.01f) {
+                Vec3 dir = d * (1.0f / dist);
+                cop.yaw += wrapPi(std::atan2(dir.x, dir.z) - cop.yaw) * (1.0f - std::exp(-10.0f * dt));
+                if (dist > 1.35f) {
+                    float spd = 3.2f + 0.35f * wantedLevel_;
+                    cop.pos = cop.pos + dir * (spd * dt);
+                    cop.phase += spd * dt * 2.6f;
+                    keepOutPolice(cop);
+                }
+                if (dist < 2.2f && cop.attackCd <= 0.0f) {
+                    policeDamage_ += 10.0f + 2.0f * wantedLevel_;
+                    cop.attackCd = 1.0f;
+                    wantedTimer_ = std::max(wantedTimer_, 20.0f + 5.0f * wantedLevel_);
+                }
+            }
+        } else {
+            cop.isArmed = false;
+            cop.lightState = PoliceLightState::OFF;
+            cop.lightTimer = 0.0f;
+            if (cop.dispatched) {
+                Vec3 d = focusPos_ - cop.pos;
+                d.y = 0.0f;
+                if (length(d) > 35.0f) {
+                    policePeds_.erase(policePeds_.begin() + (long)i);
+                    continue;
+                }
+            }
+            // Return slowly toward home post when calm
+            Vec3 dh = cop.home - cop.pos;
+            dh.y = 0.0f;
+            float hd = length(dh);
+            if (hd > 1.0f) {
+                Vec3 dir = dh * (1.0f / hd);
+                cop.pos = cop.pos + dir * (1.4f * dt);
+                cop.phase += 1.4f * dt * 2.6f;
+                cop.yaw += wrapPi(std::atan2(dir.x, dir.z) - cop.yaw) * (1.0f - std::exp(-6.0f * dt));
+                keepOutPolice(cop);
+            }
+        }
+        ++i;
+    }
 }
 void NPCSystem::draw(ShaderLib& sh, const Mat4& vp, Vec3 camPos, Vec3 camFwd, int gen) {
     auto drawMesh = [&](Mesh& m, const Mat4& model) {
@@ -498,7 +670,7 @@ bool NPCSystem::pushOut(Vec3& p, float radius) const {
 }
 
 // Gaadi ke 3 gol (aage, beech, peeche) se paidal log takrate hain
-void NPCSystem::checkHits(Vec3 vpos, Vec3 vfwd, float vspeed) {
+void NPCSystem::checkHits(Vec3 vpos, Vec3 vfwd, float vspeed, bool isPlayerCar) {
     bool fast = std::fabs(vspeed) >= 2.5f;
     Vec3 c[3] = { vpos + vfwd * 1.4f, vpos, vpos - vfwd * 1.4f };
 
@@ -532,6 +704,7 @@ void NPCSystem::checkHits(Vec3 vpos, Vec3 vfwd, float vspeed) {
             p.knockT = (p.hp <= 0.0f) ? 12.0f : 3.5f;                  // jaan khatam: 12 sec behosh
             p.knockAge = 0.0f;
             p.yaw = std::atan2(v.x, v.z);                              // udte hue usi taraf muh
+            if (isPlayerCar) addWanted(p.hp <= 0.0f ? 2 : 1);
             break;
         }
     }
@@ -548,6 +721,33 @@ void NPCSystem::checkHits(Vec3 vpos, Vec3 vfwd, float vspeed) {
                 st.hurtT = 6.0f;
                 if (st.hp <= 0.0f) { st.hp = 0.0f; st.knockTotal = st.knockT = 12.0f; }
                 else               { st.knockTotal = st.knockT = 2.0f; }  // halka dhakka: gir kar uthta hai
+                if (isPlayerCar) addWanted(st.hp <= 0.0f ? 2 : 1);
+                break;
+            }
+        }
+        // Police officers hit by cars
+        for (PolicePed& cop : policePeds_) {
+            if (cop.knockT > 0.0f) continue;
+            for (int k = 0; k < 3; k++) {
+                Vec3 d = cop.pos - c[k];
+                d.y = 0.0f;
+                float dist = length(d);
+                if (dist >= 1.4f) continue;
+                Vec3 away = (dist > 1e-3f) ? d * (1.0f / dist) : vfwd;
+                Vec3 v = vfwd * (vspeed * 0.9f) + away * 3.0f;
+                float sp = length(v);
+                if (sp > 14.0f) v = v * (14.0f / sp);
+                cop.kvel = v;
+                cop.hp -= (std::fabs(vspeed) - 2.0f) * 9.0f;
+                if (cop.hp < 0.0f) cop.hp = 0.0f;
+                cop.hurtT = 6.0f;
+                cop.knockT = (cop.hp <= 0.0f) ? 10.0f : 3.0f;
+                cop.knockAge = 0.0f;
+                cop.yaw = std::atan2(v.x, v.z);
+                if (isPlayerCar) {
+                    if (wantedLevel_ < 2) wantedLevel_ = 2;
+                    addWanted(1);
+                }
                 break;
             }
         }
@@ -561,7 +761,7 @@ void NPCSystem::hitByVehicles(const Vehicle* v, int n) {
         extra_.push_back(v[i].pos() + f * 1.4f);        // log in par ruk jaate hain
         extra_.push_back(v[i].pos());
         extra_.push_back(v[i].pos() - f * 1.4f);
-        checkHits(v[i].pos(), f, v[i].speed());
+        checkHits(v[i].pos(), f, v[i].speed(), true);
     }
 }
     // Kya is gaadi ko chaurahe par kisi aur ko pehle jaane dena chahiye?
@@ -608,6 +808,19 @@ bool NPCSystem::pushOutPeds(Vec3& p, float radius) {
         if (dist >= minD) continue;
         Vec3 n = (dist > 1e-3f) ? d * (1.0f / dist) : Vec3(1.0f, 0.0f, 0.0f);
         p = p + n * (minD - dist);
+        moved = true;
+    }
+    for (PolicePed& cop : policePeds_) {
+        if (cop.knockT > 0.0f) continue;
+        Vec3 d = p - cop.pos;
+        d.y = 0.0f;
+        float dist = length(d);
+        if (dist >= minD) continue;
+        Vec3 n = (dist > 1e-3f) ? d * (1.0f / dist) : Vec3(1.0f, 0.0f, 0.0f);
+        float pen = minD - dist;
+        p = p + n * (pen * 0.6f);
+        cop.pos = cop.pos - n * (pen * 0.4f);
+        keepOutPolice(cop);
         moved = true;
     }
     return moved;
@@ -692,6 +905,19 @@ void NPCSystem::enforceBounds() {
             bounce(p, dx, dz);
         }
     }
+    for (PolicePed& cop : policePeds_) keepOutPolice(cop);
+}
+
+void NPCSystem::keepOutPolice(PolicePed& cop) {
+    if (!world_) return;
+    Vec3 q = cop.pos;
+    q.y = 0.0f;
+    for (int i = 0; i < 3; i++) world_->resolveCircle(q, 0.38f, 1.8f);
+    const float lim = World::kLandHalf - 0.5f;
+    q.x = std::max(-lim, std::min(lim, q.x));
+    q.z = std::max(-lim, std::min(lim, q.z));
+    cop.pos.x = q.x;
+    cop.pos.z = q.z;
 }
 
 // Sabse paas ke block ke hisaab se sadak ki taraf ki disha (block ke centre se bahar ki taraf)
@@ -758,6 +984,122 @@ void NPCSystem::addStaff(const std::vector<StaffSpec>& specs) {
     }
 }
 
+void NPCSystem::addWanted(int amount) {
+    if (amount <= 0) return;
+    bool wasCalm = (wantedLevel_ == 0);
+    wantedLevel_ = std::min(5, wantedLevel_ + amount);
+    wantedTimer_ = 25.0f + 5.0f * wantedLevel_;
+    if (wasCalm || dispatchTimer_ <= 0.0f) {
+        int wantCount = std::min(1 + wantedLevel_, 5);
+        int close = 0;
+        for (const PolicePed& cop : policePeds_) {
+            Vec3 d = focusPos_ - cop.pos;
+            d.y = 0.0f;
+            if (length(d) < 30.0f) close++;
+        }
+        if (close < wantCount) spawnPoliceNear(focusPos_, wantCount - close);
+        dispatchTimer_ = 3.5f;
+    }
+}
+
+void NPCSystem::clearWanted() {
+    wantedLevel_ = 0;
+    wantedTimer_ = 0.0f;
+    dispatchTimer_ = 0.0f;
+    policeDamage_ = 0.0f;
+    for (size_t i = 0; i < policePeds_.size(); ) {
+        if (policePeds_[i].dispatched) policePeds_.erase(policePeds_.begin() + (long)i);
+        else {
+            policePeds_[i].lightState = PoliceLightState::OFF;
+            policePeds_[i].isArmed = false;
+            ++i;
+        }
+    }
+}
+
+float NPCSystem::takePoliceDamage() {
+    float d = policeDamage_;
+    policeDamage_ = 0.0f;
+    return d;
+}
+
+void NPCSystem::spawnPoliceNear(Vec3 target, int count) {
+    if ((int)policePeds_.size() >= 12) return;
+    const float lim = World::kLandHalf - 2.0f;
+    for (int i = 0; i < count && (int)policePeds_.size() < 12; i++) {
+        Vec3 sp = target;
+        for (int attempt = 0; attempt < 12; attempt++) {
+            float ang = rnd01() * 2.0f * PI;
+            float dist = 16.0f + rnd01() * 12.0f;
+            Vec3 cand(target.x + std::cos(ang) * dist, 0.0f, target.z + std::sin(ang) * dist);
+            cand.x = std::max(-lim, std::min(lim, cand.x));
+            cand.z = std::max(-lim, std::min(lim, cand.z));
+            if (!world_ || !world_->pointInside(cand.x, cand.z, 0.8f)) {
+                sp = cand;
+                break;
+            }
+        }
+        PolicePed cop;
+        cop.pos = sp;
+        cop.home = sp;
+        Vec3 d = target - sp;
+        cop.yaw = std::atan2(d.x, d.z);
+        cop.fwd = Vec3(std::sin(cop.yaw), 0.0f, std::cos(cop.yaw));
+        cop.isArmed = true;
+        cop.lightState = (i % 2 == 0) ? PoliceLightState::RED_FLASH : PoliceLightState::BLUE_FLASH;
+        cop.dispatched = true;
+        policePeds_.push_back(cop);
+    }
+}
+
+void NPCSystem::addPolice(const std::vector<Vec3>& positions) {
+    policePeds_.clear();
+    for (const Vec3& pos : positions) {
+        PolicePed cop;
+        cop.pos = pos;
+        cop.home = pos;
+        cop.yaw = 0.0f;
+        cop.fwd = Vec3(0, 0, 1);
+        policePeds_.push_back(cop);
+    }
+}
+
+void NPCSystem::drawPolice(ShaderLib& sh, const Mat4& vp, Vec3 camPos, int gen) {
+    ViewFrustum fr;
+    fr.set(vp);
+    Shader& s = sh.world;
+    s.use();
+
+    for (const PolicePed& cop : policePeds_) {
+        if (!fr.visible(cop.pos + Vec3(0.0f, 1.0f, 0.0f), 2.5f, camPos, cullDistance)) continue;
+        if (occluded && occluded(cop.pos + Vec3(-0.6f, 0.0f, -0.6f), cop.pos + Vec3(0.6f, 2.1f, 0.6f))) continue;
+
+        auto dm = [&](Mesh& m, const Mat4& model) {
+            s.setMat4("uMVP", vp * model);
+            s.setMat4("uModel", model);
+            m.draw(gen);
+        };
+
+        Mat4 base = Mat4::translate(cop.pos) * Mat4::rotateY(cop.yaw) * Mat4::rotateX(cop.fall * 1.5708f);
+        dm(policeBody_, base);
+
+        float swing = (cop.fall > 0.001f) ? 0.0f : std::sin(cop.phase) * 0.7f;
+        for (int sg = -1; sg <= 1; sg += 2) {
+            float ang = (sg < 0) ? swing : -swing;
+            Mat4 m = base * Mat4::translate(Vec3(0.14f * sg, 0, 0))
+                   * Mat4::translate(Vec3(0, 0.80f, 0)) * Mat4::rotateX(ang)
+                   * Mat4::translate(Vec3(0, -0.80f, 0));
+            dm(policeLegs_, m);
+        }
+
+        if (cop.lightState == PoliceLightState::RED_FLASH) {
+            dm(policeLightRed_, base);
+        } else if (cop.lightState == PoliceLightState::BLUE_FLASH) {
+            dm(policeLightBlue_, base);
+        }
+    }
+}
+
 void NPCSystem::drawStaff(ShaderLib& sh, const Mat4& vp, Vec3 camPos, int gen,
                           Vec3 restoreAmbient, Vec3 restoreSun) {
     ViewFrustum fr;
@@ -820,6 +1162,13 @@ void NPCSystem::collectBars(Vec3 camPos, std::vector<HpBar>& out) const {
         float a = st.knockT > 0.0f ? 1.0f : std::min(1.0f, st.hurtT);
         out.push_back({st.pos + Vec3(0.0f, st.fall > 0.5f ? 0.9f : 2.2f, 0.0f),
                        std::max(0.0f, st.hp) / st.maxHp, a, 1.0f});
+    }
+    for (const PolicePed& cop : policePeds_) {
+        if (cop.hurtT <= 0.0f && cop.knockT <= 0.0f) continue;
+        if (length(cop.pos - camPos) > 28.0f) continue;
+        float a = cop.knockT > 0.0f ? 1.0f : std::min(1.0f, cop.hurtT);
+        out.push_back({cop.pos + Vec3(0.0f, cop.fall > 0.5f ? 0.9f : 2.3f, 0.0f),
+                       std::max(0.0f, cop.hp) / cop.maxHp, a, 1.0f});
     }
     for (const Car& c : cars_) {
         if (c.v.hurtAge() <= 0.0f) continue;

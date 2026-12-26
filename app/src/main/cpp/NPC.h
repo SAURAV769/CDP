@@ -11,6 +11,35 @@
 
 class TrafficSignals;
 
+// Police light bar states
+enum class PoliceLightState {
+    OFF,
+    BLUE_FLASH,
+    RED_FLASH,
+    BLUE_RED_FLASH
+};
+
+struct PolicePed {
+    Vec3 pos;           // position
+    Vec3 home;          // spawn/patrol point
+    Vec3 fwd;           // forward direction
+    Vec3 kvel;          // knockback velocity
+    float yaw = 0.0f;   // rotation
+    float speed = 0.0f; // movement speed
+    float phase = 0.0f; // animation phase
+    float hp = 100.0f;  // health
+    float maxHp = 100.0f;
+    float hurtT = 0.0f; // hurt timer
+    float knockT = 0.0f; // knock timer
+    float knockAge = 0.0f;
+    float fall = 0.0f;
+    float attackCd = 0.0f;
+    PoliceLightState lightState = PoliceLightState::OFF;
+    float lightTimer = 0.0f;
+    bool isArmed = false; // has weapon drawn
+    bool dispatched = false; // spawned because of wanted level
+};
+
 class NPCSystem {
 public:
     // Sirf CPU par meshes + spawn (GL ki zarurat nahi)
@@ -18,11 +47,20 @@ public:
     void update(float dt);
     void setCollision(const Collision* c) { world_ = c; }
     void setPlayerPos(Vec3 p) { playerPos_ = p; }
+    void setFocusPos(Vec3 p) { focusPos_ = p; }
+    // Wanted / Police system
+    void addWanted(int amount = 1);
+    void clearWanted();
+    int wantedLevel() const { return wantedLevel_; }
+    float takePoliceDamage();
     // Dukaan ke karmchari (store malik, helper, customer, salesman)
     void addStaff(const std::vector<StaffSpec>& s);
+    // Police officers
+    void addPolice(const std::vector<Vec3>& positions);
     // world.draw ke baad: bahar wale bahar ki roshni me, andar wale andar ki roshni me
     void drawStaff(ShaderLib& shaders, const Mat4& viewProj, Vec3 camPos, int contextGeneration,
                    Vec3 restoreAmbient, Vec3 restoreSun);
+    void drawPolice(ShaderLib& shaders, const Mat4& viewProj, Vec3 camPos, int contextGeneration);
     void setSignals(const TrafficSignals* s) { signals_ = s; }
         
         // Har frame sabse aakhir me (saari takkar ke baad) chalao: koi insaan imaarat ke andar na rahe
@@ -87,8 +125,10 @@ private:
     void finishTurn(Car& c);
     void snapToLane(Car& c);    
     void pedPose(const Ped& p, Vec3& pos, Vec3& fwd) const;
-    void checkHits(Vec3 vpos, Vec3 vfwd, float vspeed);
+    void checkHits(Vec3 vpos, Vec3 vfwd, float vspeed, bool isPlayerCar = false);
+    void spawnPoliceNear(Vec3 target, int count);
     void keepOut(Ped& p);      // imaarat/ped ko deewar se bahar rakho
+    void keepOutPolice(PolicePed& cop);
     void bounce(Ped& p, float dx, float dz);   // tree/imaarat se takra kar sadak ki taraf uchhalna
         
     float rnd01();
@@ -96,8 +136,9 @@ private:
 
     std::vector<Ped> peds_;
     std::vector<Car> cars_;
+    std::vector<PolicePed> policePeds_;
     std::vector<Vec3> extra_;  // khadi/player ki gaadiyon ke gol (rukavat)
-    std::vector<Vec3> obst_;    
+    std::vector<Vec3> obst_;
     struct Staff {
         StaffSpec s;
         Vec3 pos;
@@ -112,7 +153,16 @@ private:
     const Collision* world_ = nullptr;
     const TrafficSignals* signals_ = nullptr;        
     Vec3 playerPos_ = Vec3(100000.0f, 0.0f, 100000.0f);
+    Vec3 focusPos_ = Vec3(0.0f, 0.0f, 0.0f);
+    int wantedLevel_ = 0;
+    float wantedTimer_ = 0.0f;
+    float dispatchTimer_ = 0.0f;
+    float policeDamage_ = 0.0f;
     Mesh bodies_[6];
     Mesh legs_[2];
+    Mesh policeBody_;
+    Mesh policeLegs_;
+    Mesh policeLightRed_;
+    Mesh policeLightBlue_;
     unsigned rng_ = 20261212u;
 };

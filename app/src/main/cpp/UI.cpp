@@ -342,6 +342,15 @@ void UI::drawMinimap(const Story& story, const Hud& hud) {
     std::string cashS = "$" + std::to_string(hud.cash);
     textShadow(mx0 + size - textW(cashS, S_), my0 + size + 0.012f * h + 10.0f * S_, cashS, S_,
                {0.4f, 1.0f, 0.5f, 0.95f});
+    if (hud.wanted > 0) {
+        std::string ws = "POLICE ";
+        for (int i = 0; i < hud.wanted && i < 5; i++) ws += "*";
+        static int wf = 0;
+        wf++;
+        bool redFlash = ((wf / 15) % 2 == 0);
+        Col wc = redFlash ? Col{1.0f, 0.2f, 0.2f, 1.0f} : Col{0.25f, 0.6f, 1.0f, 1.0f};
+        textShadow(mx0 + size - textW(ws, S_), my0 + size + 0.012f * h + 20.0f * S_, ws, S_, wc);
+    }
 }
 
 // ---------------------------------------------------------------------------

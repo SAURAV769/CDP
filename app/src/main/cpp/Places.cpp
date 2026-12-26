@@ -1,8 +1,54 @@
 #include "Places.h"
 #include <cstdint>
 #include <cstring>
+#include <cmath>
 
 extern const uint8_t kFont[95][5];      // UI.cpp ka 5x7 font
+
+// Useful constants
+static const float TAU = 6.2831853f;
+
+// ---------------------------------------------------------------------------
+// Round wheel — tyre + hub + spokes (same style as Vehicle.cpp addWheel)
+// ---------------------------------------------------------------------------
+
+static void addWheel(MeshBuilder& w, float cx, float cy, float cz, float r,
+                     Vec3 tireColor, Vec3 hubColor, Vec3 spokeColor) {
+    const int N = 14;
+    const float hw = r * 0.4f, hubR = r * 0.54f;
+    const Vec3 tyre = tireColor;
+    const Vec3 hub = hubColor;
+    const Vec3 spoke = spokeColor;
+
+    auto P = [&](float lx, float ly, float lz) { return Vec3(cx + lx, cy + ly, cz + lz); };
+
+    for (int i = 0; i < N; i++) {
+        float a0 = i * TAU / N, a1 = (i + 1) * TAU / N;
+        float y0 = r * std::cos(a0), z0 = r * std::sin(a0);
+        float y1 = r * std::cos(a1), z1 = r * std::sin(a1);
+
+        // Tyre ka gola (bahar ki taraf)
+        w.addQuad(P(-hw, y0, z0), P(-hw, y1, z1), P(hw, y1, z1), P(hw, y0, z0), tyre);
+
+        // Dono taraf ki side
+        w.addTri(P(hw, 0, 0), P(hw, y0, z0), P(hw, y1, z1), tyre);
+        w.addTri(P(-hw, 0, 0), P(-hw, y1, z1), P(-hw, y0, z0), tyre);
+
+        // Hub (beech ki chamakti gol plate)
+        float hy0 = hubR * std::cos(a0), hz0 = hubR * std::sin(a0);
+        float hy1 = hubR * std::cos(a1), hz1 = hubR * std::sin(a1);
+        float hx = hw + 0.012f;
+        w.addTri(P(hx, 0, 0), P(hx, hy0, hz0), P(hx, hy1, hz1), hub);
+        w.addTri(P(-hx, 0, 0), P(-hx, hy1, hz1), P(-hx, hy0, hz0), hub);
+    }
+
+    // Teeliyan (cross) dono taraf
+    for (int s = -1; s <= 1; s += 2) {
+        float x = s * (hw + 0.026f);
+        w.addBox(P(x, 0, 0), Vec3(0.02f, r * 1.77f, r * 0.17f), spoke);
+        w.addBox(P(x, 0, 0), Vec3(0.02f, r * 0.17f, r * 1.77f), spoke);
+    }
+}
 
 // ---------------------------------------------------------------------------
 // 3D text board
@@ -120,14 +166,17 @@ void buildPoliceStation(MeshBuilder& b, Collision& col, float cx, float cz,
         b.addBox(W(x, 1.36f, z - 0.25f), Vec3(1.55f, 0.08f, 2.0f), white);
         b.addBox(W(x - 0.3f, 1.5f, z - 0.25f), Vec3(0.5f, 0.12f, 0.3f), Vec3(0.95f, 0.10f, 0.10f));
         b.addBox(W(x + 0.3f, 1.5f, z - 0.25f), Vec3(0.5f, 0.12f, 0.3f), Vec3(0.10f, 0.25f, 0.95f));
+        // Round tyres for police cars (same style as in Vehicle.cpp)
         for (int sx = -1; sx <= 1; sx += 2)
             for (int sz = -1; sz <= 1; sz += 2)
-                b.addBox(W(x + 0.95f * sx, 0.35f, z + 1.3f * sz), Vec3(0.28f, 0.70f, 0.70f),
-                         Vec3(0.08f, 0.08f, 0.09f));
-        col.addBox(W(x, 0, z), 1.9f, 1.5f, 4.3f);
-    };
-    policeCar(-8.0f, 10.0f);
-    policeCar(8.0f, 10.0f);
+                addWheel(b, x + 0.95f * sx, 0.35f, z + 1.3f * sz, 0.35f,
+                          Vec3(0.08f, 0.08f, 0.09f),   // tyre
+                          Vec3(0.70f, 0.70f, 0.75f),   // hub
+                          Vec3(0.88f, 0.88f, 0.92f));  // spoke
+    col.addBox(W(x, 0, z), 1.9f, 1.5f, 4.3f);
+};
+policeCar(-8.0f, 10.0f);
+policeCar(8.0f, 10.0f);
 
     // ---- Jhanda ----
     b.addBox(W(12, 3.5f, 13), Vec3(0.12f, 7.0f, 0.12f), metal);

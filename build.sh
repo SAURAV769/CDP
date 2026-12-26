@@ -2,14 +2,64 @@
 set -e
 cd "$(dirname "$0")"
 
-: "${ANDROID_NDK:?ANDROID_NDK set nahi hai (source ~/.bashrc)}"
-TC="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-arm64"
-CC="$TC/bin/clang"
-CXX="$TC/bin/clang++"
+if [ -z "${ANDROID_NDK:-}" ] && [ -f "$HOME/.bashrc" ]; then
+  # shellcheck disable=SC1091
+  source "$HOME/.bashrc"
+fi
+if [ -z "${ANDROID_NDK:-}" ]; then
+  for cand in "$HOME/android-ndk-r27" "$HOME"/android-ndk-*; do
+    if [ -d "$cand/sources/android/native_app_glue" ]; then
+      ANDROID_NDK="$cand"
+      break
+    fi
+  done
+fi
+: "${ANDROID_NDK:?ANDROID_NDK nahi mila (ANDROID_NDK env ya $HOME/android-ndk-* set karo)}"
+[ -d "$ANDROID_NDK/sources/android/native_app_glue" ] || { echo "Invalid ANDROID_NDK: $ANDROID_NDK"; exit 1; }
+
+HOST_ARCH="$(uname -m)"
+TC_ARM64="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-arm64"
+TC_X86="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64"
+SYSROOT_ARGS=()
+CXX_LINK_ARGS=()
+CXX_EXTRA_LIBS=()
+
+if [ -x "$TC_ARM64/bin/clang++" ]; then
+  CC="$TC_ARM64/bin/clang"
+  CXX="$TC_ARM64/bin/clang++"
+  CXX_LINK_ARGS=(-static-libstdc++)
+elif [ "$HOST_ARCH" = "x86_64" ] && [ -x "$TC_X86/bin/clang++" ]; then
+  CC="$TC_X86/bin/clang"
+  CXX="$TC_X86/bin/clang++"
+  CXX_LINK_ARGS=(-static-libstdc++)
+elif [ -d "$TC_X86/sysroot" ] && command -v clang >/dev/null 2>&1 && command -v clang++ >/dev/null 2>&1; then
+  SYSROOT="$TC_X86/sysroot"
+  CC="clang"
+  CXX="clang++"
+  SYSROOT_ARGS=("--sysroot=$SYSROOT")
+  NDK_LIBCXX="$SYSROOT/usr/lib/aarch64-linux-android"
+  NDK_UNWIND_A="$(find "$TC_X86/lib/clang" -path '*/aarch64/libunwind.a' 2>/dev/null | head -n 1)"
+  [ -n "$NDK_UNWIND_A" ] || { echo "NDK libunwind.a nahi mila: $TC_X86/lib/clang"; exit 1; }
+  CXX_LINK_ARGS=(-nostdlib++ -L"$(dirname "$NDK_UNWIND_A")")
+  CXX_EXTRA_LIBS=("$NDK_LIBCXX/libc++_static.a" "$NDK_LIBCXX/libc++abi.a")
+else
+  echo "Compatible clang/clang++ toolchain nahi mila (ANDROID_NDK=$ANDROID_NDK, arch=$HOST_ARCH)"
+  exit 1
+fi
+
 TARGET="--target=aarch64-linux-android24"
 SRC="app/src/main/cpp"
 GLUE="$ANDROID_NDK/sources/android/native_app_glue"
-ANDROID_JAR="$PREFIX/share/java/android.jar"
+ANDROID_JAR="${ANDROID_JAR:-}"
+if [ -z "$ANDROID_JAR" ] || [ ! -f "$ANDROID_JAR" ]; then
+  for jar in "$PREFIX/share/java/android.jar" "$PREFIX/share/aapt/android.jar"; do
+    if [ -f "$jar" ]; then
+      ANDROID_JAR="$jar"
+      break
+    fi
+  done
+fi
+[ -n "$ANDROID_JAR" ] && [ -f "$ANDROID_JAR" ] || { echo "android.jar nahi mila ($PREFIX/share/java ya $PREFIX/share/aapt)"; exit 1; }
 OUT="build"
 NAME="CDP"
 KS="$HOME/cdp.keystore"
@@ -20,17 +70,17 @@ rm -rf "$OUT"
 mkdir -p "$OUT/obj" "$OUT/apk/lib/arm64-v8a"
 
 echo "[1/4] Compile"
-$CC $TARGET -fPIC -O2 -I"$GLUE" -c "$GLUE/android_native_app_glue.c" -o "$OUT/obj/glue.o"
+$CC $TARGET "${SYSROOT_ARGS[@]}" -fPIC -O2 -I"$GLUE" -c "$GLUE/android_native_app_glue.c" -o "$OUT/obj/glue.o"
 for f in "$SRC"/*.cpp; do
   n=$(basename "$f" .cpp)
   echo "  $n.cpp"
-  $CXX $TARGET -std=c++17 -O2 -fPIC -Wall -I"$GLUE" -I"$SRC" -c "$f" -o "$OUT/obj/$n.o"
+  $CXX $TARGET "${SYSROOT_ARGS[@]}" -std=c++17 -O2 -fPIC -Wall -I"$GLUE" -I"$SRC" -c "$f" -o "$OUT/obj/$n.o"
 done
 
 echo "[2/4] Link"
-$CXX $TARGET -shared -static-libstdc++ -Wl,-u,ANativeActivity_onCreate -Wl,--threads=1 \
+$CXX $TARGET "${SYSROOT_ARGS[@]}" -shared "${CXX_LINK_ARGS[@]}" -Wl,-u,ANativeActivity_onCreate -Wl,--threads=1 \
   -o "$OUT/apk/lib/arm64-v8a/libcdp.so" "$OUT"/obj/*.o \
-  -llog -landroid -lEGL -lGLESv3 -lm
+  "${CXX_EXTRA_LIBS[@]}" -llog -landroid -lEGL -lGLESv3 -lm
 
 ./scripts/bump-version.sh --force
 VERSION_CODE=$(sed -n 's/^VERSION_CODE=//p' version.properties 2>/dev/null | tr -d '[:space:]')

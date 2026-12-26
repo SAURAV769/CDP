@@ -1,6 +1,6 @@
 {
   "plugin": "org.smartide.plugin.cpp",
-  "run": "bash -c '[ -z \"$ANDROID_NDK\" ] && [ -f \"$HOME/.bashrc\" ] && source \"$HOME/.bashrc\"; bash ./build.sh'",
+  "run": "bash ./build.sh",
   "intelligence": {
     ".json": {
       "enabled": true,
