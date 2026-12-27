@@ -1381,7 +1381,7 @@ PlaceMenu placeMenu(const char* name) {
         return {"Car Store. Pick a car and buy it. It will be parked outside.",
                 "NEXT", "Show next car", "BUY", "Buy the selected car"};
     if (!std::strcmp(name, "HEALTH & SUPPLY"))
-        return {"Health and Supply. Buy medicine and supplies here. Coming soon.", "", "", "", ""};
+        return {"Health and Supply. Buy medicine and supplies here.", "MEDICINE", "Medicine - $200 (+50 HP)", "FULL HEAL", "Full heal - $500"};
     if (!std::strcmp(name, "GUN STORE"))
         return {"Gun Store. Buy a pistol for protection.", "NEXT", "Pistol - $2000", "BUY", "Buy the pistol"};
     return {"Coming soon.", "", "", "", ""};

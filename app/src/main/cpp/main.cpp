@@ -223,6 +223,9 @@ struct Game {
             else buyCar();
         } else if (!std::strcmp(name, "GUN STORE")) {
             if (slot == 0) buyPistol();
+        } else if (!std::strcmp(name, "HEALTH & SUPPLY")) {
+            if (slot == 0) { if (cash >= 200) { cash -= 200; health = std::min(kPlayerMaxHp, health + 50.0f); } }
+            else if (slot == 1) { if (cash >= 500) { cash -= 500; health = kPlayerMaxHp; } }
         }
     }
 
@@ -392,8 +395,17 @@ struct Game {
         // Panel ke vikalp: JUMP (A) aur RUN (B) button
         if (openPlace >= 0) {
             const char* pn = world.places()[openPlace].name;
-            if (input.pressed(BTN_JUMP)) onPlaceAction(pn, 0);
-            if (input.pressed(BTN_SPRINT)) onPlaceAction(pn, 1);
+            if (!std::strcmp(pn, "POLICE STATION") && npcs.wantedLevel() > 0) {
+                // Arrest: wanted clear, fine deducted
+                int wl = npcs.wantedLevel();
+                npcs.clearWanted();
+                cash = std::max(0, cash - 500 * std::max(1, wl));
+                hudFlash = 1.0f;
+                openPlace = -1;
+            } else {
+                if (input.pressed(BTN_JUMP)) onPlaceAction(pn, 0);
+                if (input.pressed(BTN_SPRINT)) onPlaceAction(pn, 1);
+            }
         }
 
         bool cut = storyCut || openPlace >= 0 || closedThisFrame || dead || dbgOn;
@@ -467,6 +479,21 @@ struct Game {
 
         for (int i = 0; i < kCars; i++) {
             cars[i].update(dt, input, (i == drivingCar) && !cut, world.collision(), world.halfSize());
+        }
+
+        // Police car (index 5) chases player when wanted level > 0
+        if (npcs.wantedLevel() > 0 && drivingCar != 5 && !cut) {
+            Vec3 target = driving ? cars[drivingCar].pos() : player.pos();
+            Vec3 p = cars[5].pos();
+            Vec3 d = target - p; d.y = 0.0f;
+            float dist = length(d);
+            float desiredYaw = (dist > 0.5f) ? std::atan2(d.x, d.z) : cars[5].yaw();
+            float newYaw = cars[5].yaw() + wrapPi(desiredYaw - cars[5].yaw()) * (1.0f - std::exp(-4.0f * dt));
+            float spd = (dist > 8.0f) ? (14.0f + 2.0f * npcs.wantedLevel()) : 6.0f;
+            Vec3 fwd = Vec3(std::sin(newYaw), 0.0f, std::cos(newYaw));
+            Vec3 newPos = p + fwd * (spd * dt);
+            newPos.y = gfn ? gfn(newPos.x, newPos.z) : 0.0f;
+            cars[5].setPose(newPos, newYaw, spd, 0.0f, dt);
         }
 
         Vec3 focus = driving ? cars[drivingCar].pos() : player.pos();
