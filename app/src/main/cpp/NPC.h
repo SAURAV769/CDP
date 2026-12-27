@@ -100,7 +100,10 @@ private:
         float knockT = 0.0f;   // > 0 = gira hua
         float knockAge = 0.0f;
         float fall = 0.0f;
-        float wait = 0.0f;     // gaadi ke saamne kitni der se ruka hai     // 0 = khada ... 1 = zameen par
+        float wait = 0.0f;     // gaadi ke saamne kitni der se ruka hai
+        bool patrol = false;   // random target mode
+        Vec3 patrolTo;         // random destination target
+        float pause = 0.0f;    // wait at destination
     };
 
     struct Car {

@@ -152,6 +152,11 @@ void NPCSystem::init(int pedCount, int carCount) {
         p.speed = 1.2f + rnd01() * 0.8f;
         p.variant = rndInt(6);
         p.phase = rnd01() * 6.28f;
+        p.patrol = true;
+        // Pick a random destination block pair for initial patrol target
+        int tx = rndInt(kN + 1), ty = rndInt(kN);
+        int bx = rndInt(kN + 1), by = rndInt(kN);
+        p.patrolTo = Vec3(blockCenter(bx) + kLane * (bx % 2 == 0 ? 1 : -1), 0.0f, blockCenter(by));
         Vec3 f;
         pedPose(p, p.pos, f);
         p.yaw = std::atan2(f.x, f.z);
@@ -402,22 +407,25 @@ void NPCSystem::update(float dt) {
         blk.push_back(c.pos - cf * 1.4f);
     }
 
+    // Random patrol destinations for pedestrians
+    static const float kPatrolRadius = 1.0f;
+
     for (Ped& p : peds_) {
-        Vec3 base, f;
         if (p.hurtT > 0.0f) p.hurtT -= dt;
+
+        Vec3 f;
 
         if (p.knockT > 0.0f) {
             // Gira hua: udta hua, phir padha hua, phir uthta hua
             p.knockT -= dt;
             p.knockAge += dt;
-            p.off = p.off + p.kvel * dt;
+            p.pos = p.pos + p.kvel * dt;
             p.kvel = p.kvel * std::exp(-3.0f * dt);
 
-            pedPose(p, base, f);       // s ruka hua hai, footpath ka point wahi rehta hai
             p.fall = std::min(1.0f, p.knockAge / 0.3f) *
                      std::min(1.0f, std::max(0.0f, p.knockT) / 1.2f);
             float hop = (p.knockAge < 0.6f) ? 0.5f * std::sin(p.knockAge / 0.6f * PI) : 0.0f;
-            p.pos = base + p.off + Vec3(0.0f, hop + 0.16f * p.fall, 0.0f);
+            p.pos.y = hop + 0.16f * p.fall;
             keepOut(p);
             continue;
         }
@@ -426,32 +434,96 @@ void NPCSystem::update(float dt) {
         if (p.hp <= 0.0f) p.hp = p.maxHp * 0.5f;
         else if (p.hp < p.maxHp && p.hurtT <= 0.0f) p.hp = std::min(p.maxHp, p.hp + 4.0f * dt);
 
-        // Aage gaadi ho to ruko
-        pedPose(p, base, f);
-        Vec3 ahead = base + f * 1.1f;
-        bool blocked = false;
-        for (const Vec3& b : blk) {
-            Vec3 d = ahead - b;
+        Vec3 targetDir(0, 0, 0);
+
+        if (p.patrol) {
+            // Random patrolling: move towards patrolTo destination
+            Vec3 d = p.patrolTo - p.pos;
             d.y = 0.0f;
-            if (length(d) < 1.45f) { blocked = true; break; }
-        }
-        if (blocked) {
-            p.wait += dt;
-            if (p.wait > 4.0f) { p.sign = -p.sign; p.wait = 0.0f; }   // 4 sec baad ulta chalo
+            float dist = length(d);
+
+            if (p.pause > 0.0f) {
+                p.pause -= dt;
+                targetDir = Vec3(0, 0, 0);
+            } else if (dist < kPatrolRadius) {
+                // Destination reached: wait briefly, then pick new random target
+                p.pause = 1.5f + rnd01() * 2.5f;
+                int tx = rndInt(kN + 1), ty = rndInt(kN);
+                int bx = rndInt(kN + 1), by = rndInt(kN);
+                p.patrolTo = Vec3(blockCenter(bx) + kLane * (bx % 2 == 0 ? 1 : -1),
+                                  0.0f, blockCenter(by));
+                targetDir = Vec3(0, 0, 0);
+            } else {
+                targetDir = d * (1.0f / dist);
+                p.phase += p.speed * dt * 2.6f;
+            }
+
+            Vec3 ahead = p.pos + targetDir * 1.1f;
+            bool blocked = false;
+            for (const Vec3& b : blk) {
+                Vec3 dd = ahead - b;
+                dd.y = 0.0f;
+                if (length(dd) < 1.45f) { blocked = true; break; }
+            }
+            if (blocked) {
+                targetDir = Vec3(0, 0, 0);
+                p.pause += dt * 0.5f; // slow down when blocked
+            } else {
+                p.pos = p.pos + targetDir * p.speed * dt;
+                p.off = Vec3(0, 0, 0);
+                p.fall = 0.0f;
+            }
+
+            if (length(targetDir) > 1e-4f)
+                p.yaw += wrapPi(std::atan2(targetDir.x, targetDir.z) - p.yaw) * (1.0f - std::exp(-8.0f * dt));
         } else {
-            p.wait = 0.0f;
-            p.s += p.sign * p.speed * dt;
-            p.phase += p.speed * dt * 2.6f;
+            // Original path-following mode
+            pedPose(p, p.pos, f);
+            Vec3 ahead = p.pos + f * 1.1f;
+            bool blocked = false;
+            for (const Vec3& b : blk) {
+                Vec3 d = ahead - b;
+                d.y = 0.0f;
+                if (length(d) < 1.45f) { blocked = true; break; }
+            }
+            if (blocked) {
+                p.wait += dt;
+                if (p.wait > 4.0f) { p.sign = -p.sign; p.wait = 0.0f; }
+            } else {
+                p.wait = 0.0f;
+                p.s += p.sign * p.speed * dt;
+                p.phase += p.speed * dt * 2.6f;
+            }
+
+            pedPose(p, p.pos, f);
+            p.off = p.off * std::exp(-2.5f * dt);
+            p.fall = 0.0f;
+            p.pos = p.pos + p.off;
+
+            float target = std::atan2(f.x, f.z);
+            p.yaw += wrapPi(target - p.yaw) * (1.0f - std::exp(-8.0f * dt));
         }
 
-        pedPose(p, base, f);
-        p.off = p.off * std::exp(-2.5f * dt);      // uthne ke baad dheere footpath par wapas
-        p.fall = 0.0f;
-        p.pos = base + p.off;
         keepOut(p);
 
-        float target = std::atan2(f.x, f.z);
-        p.yaw += wrapPi(target - p.yaw) * (1.0f - std::exp(-8.0f * dt));
+        // --- NPC-NPC collision: push apart if too close ---
+        const float minD = 0.7f;
+        for (Ped& q : peds_) {
+            if (&q == &p || q.knockT > 0.0f || p.knockT > 0.0f) continue;
+            Vec3 dd = p.pos - q.pos;
+            dd.y = 0.0f;
+            float d = length(dd);
+            if (d < minD) {
+                Vec3 n = (d > 1e-3f) ? dd * (1.0f / d) : Vec3(1.0f, 0.0f, 0.0f);
+                float pen = minD - d;
+                p.pos = p.pos + n * (pen * 0.6f);
+                q.pos = q.pos - n * (pen * 0.4f);
+                p.off = p.off + n * (pen * 0.2f);
+                q.off = q.off - n * (pen * 0.2f);
+                keepOut(p);
+                keepOut(q);
+            }
+        }
     }
 
     for (Car& c : cars_) {                                    // traffic ki gaadiyon ko takkar ki chot

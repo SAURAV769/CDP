@@ -166,15 +166,14 @@ void buildPoliceStation(MeshBuilder& b, Collision& col, float cx, float cz,
         b.addBox(W(x, 1.36f, z - 0.25f), Vec3(1.55f, 0.08f, 2.0f), white);
         b.addBox(W(x - 0.3f, 1.5f, z - 0.25f), Vec3(0.5f, 0.12f, 0.3f), Vec3(0.95f, 0.10f, 0.10f));
         b.addBox(W(x + 0.3f, 1.5f, z - 0.25f), Vec3(0.5f, 0.12f, 0.3f), Vec3(0.10f, 0.25f, 0.95f));
-        // static box wheels wapas daal diye (round wheels flicker kar rahe the)
+        // Gol tyre (round wheels)
         for (int sx = -1; sx <= 1; sx += 2)
             for (int sz = -1; sz <= 1; sz += 2)
-                b.addBox(W(x + 0.95f * sx, 0.35f, z + 1.3f * sz), Vec3(0.28f, 0.70f, 0.70f),
-                         Vec3(0.08f, 0.08f, 0.09f));
+                addWheel(b, x + 0.95f * sx, 0.35f, z + 1.3f * sz, 0.38f,
+                         Vec3(0.08f, 0.08f, 0.09f), Vec3(0.55f, 0.57f, 0.60f), Vec3(0.55f, 0.57f, 0.60f));
     col.addBox(W(x, 0, z), 1.9f, 1.5f, 4.3f);
 };
-policeCar(-8.0f, 10.0f);
-policeCar(8.0f, 10.0f);
+
 
     // ---- Jhanda ----
     b.addBox(W(12, 3.5f, 13), Vec3(0.12f, 7.0f, 0.12f), metal);
