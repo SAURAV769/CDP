@@ -31,7 +31,10 @@ public:
     static float buttonX(Btn b, int w, int h, bool drive = false);
     static float buttonY(Btn b, int w, int h, bool drive = false);
     static float buttonRadius(Btn b, int h, bool drive = false);
-    static bool buttonActive(Btn b, bool drive) { return drive || b <= BTN_SPRINT; }
+    static bool buttonActive(Btn b, bool drive) {
+        if (drive && b == BTN_JUMP) return false;
+        return drive || b <= BTN_SPRINT;
+    }
 
     void setDriveMode(bool d);          // gaadi me baithe ho to true (joystick ki jagah buttons)
 

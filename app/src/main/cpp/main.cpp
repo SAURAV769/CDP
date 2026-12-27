@@ -125,6 +125,7 @@ struct Game {
     int cash = 250000;
     int ownedType = -1;               // khareedi hui gaadi (0, 1, 2), -1 = abhi koi nahi
     int carSel = 0;                   // car store me abhi kaun si dikh rahi hai
+    bool hasPistol = false;           // pistol khareedi hui hai ya nahi
     std::string shopMsg;
     float shopMsgT = 0.0f;
     int lastMissionIdx = 0;
@@ -142,8 +143,8 @@ struct Game {
     void saveGame() {
         FILE* f = std::fopen(savePath().c_str(), "w");
         if (!f) return;
-        std::fprintf(f, "%d %d %.3f %.2f %.2f %d %d\n", story.missionIndex(), story.stepIndex(),
-                     world.hours(), player.pos().x, player.pos().z, cash, ownedType);
+        std::fprintf(f, "%d %d %.3f %.2f %.2f %d %d %d\n", story.missionIndex(), story.stepIndex(),
+                     world.hours(), player.pos().x, player.pos().z, cash, ownedType, hasPistol ? 1 : 0);
         std::fclose(f);
     }
     void autoSave() { if (ready) saveGame(); }
@@ -151,9 +152,9 @@ struct Game {
     void loadGame() {
         FILE* f = std::fopen(savePath().c_str(), "r");
         if (!f) return;
-        int m = 0, s = 0, c = 2500, own = -1;
+        int m = 0, s = 0, c = 2500, own = -1, pistol = 0;
         float h = 12.0f, x = 0.0f, z = 0.0f;
-        int n = std::fscanf(f, "%d %d %f %f %f %d %d", &m, &s, &h, &x, &z, &c, &own);
+        int n = std::fscanf(f, "%d %d %f %f %f %d %d %d", &m, &s, &h, &x, &z, &c, &own, &pistol);
         std::fclose(f);
         if (n < 5) return;
 
@@ -164,6 +165,7 @@ struct Game {
             ownedType = (own >= 0 && own < 3) ? own : -1;
             applyOwnedCar();
         }
+        if (n >= 8) hasPistol = pistol != 0;
         player.teleport(Vec3(x, world.groundHeight(x, z), z));
         camera.snapTo(player.pos());
     }
@@ -200,10 +202,27 @@ struct Game {
         shopMsgT = 3.0f;
     }
 
+    void buyPistol() {
+        const int kPistolPrice = 2000;
+        if (hasPistol) {
+            shopMsg = "YOU ALREADY HAVE A PISTOL";
+        } else if (cash < kPistolPrice) {
+            shopMsg = "NOT ENOUGH CASH";
+        } else {
+            cash -= kPistolPrice;
+            hasPistol = true;
+            shopMsg = "PISTOL PURCHASED - $2000";
+            saveGame();
+        }
+        shopMsgT = 3.0f;
+    }
+
     void onPlaceAction(const char* name, int slot) {
         if (!std::strcmp(name, "CAR STORE")) {
             if (slot == 0) carSel = (carSel + 1) % 3;
             else buyCar();
+        } else if (!std::strcmp(name, "GUN STORE")) {
+            if (slot == 0) buyPistol();
         }
     }
 
@@ -307,6 +326,7 @@ struct Game {
         signals.init();
         npcs.setSignals(&signals);        
         npcs.setCollision(&world.collision());
+        npcs.groundFn = gfn;
         story.init();
          
         story.timedChallenges = true;

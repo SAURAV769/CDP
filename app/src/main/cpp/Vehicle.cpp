@@ -87,7 +87,6 @@ Vec3 Vehicle::exitPoint() const {
 void Vehicle::update(float dt, const Input& in, bool driven, const Collision& col, float worldHalf) {
     float throttle = driven ? in.moveY() : 0.0f;
     float steerIn = driven ? in.moveX() : 0.0f;
-    bool handbrake = driven && in.down(BTN_JUMP);
     bool boost = driven && in.down(BTN_SPRINT);
 
     tick(dt);
@@ -99,33 +98,37 @@ void Vehicle::update(float dt, const Input& in, bool driven, const Collision& co
 
     // ---- Gas / brake / reverse ----
     if (throttle > 0.05f) {
-        if (speed_ < -0.5f) speed_ += brake * dt;                 // ulti chal rahi ho to pehle brake
+        if (speed_ < -0.5f) speed_ += brake * dt;
         else speed_ += throttle * acc * std::max(0.0f, 1.0f - speed_ / vmax) * dt;
     } else if (throttle < -0.05f) {
         if (speed_ > 0.5f) speed_ -= brake * dt;
         else speed_ += throttle * accel * 0.6f * std::max(0.0f, 1.0f + speed_ / reverseMax) * dt;
     } else {
-        float d = ((driven && !broken) ? 3.0f : 9.0f) * dt;       // koi gas nahi: dheere ruko
+        float d = ((driven && !broken) ? 3.0f : 9.0f) * dt;
         if (speed_ > d) speed_ -= d;
         else if (speed_ < -d) speed_ += d;
         else speed_ = 0.0f;
     }
 
-    if (handbrake) {
+    // Handbrake ki jagah drift logic use karo
+    if (driven && !broken && in.down(BTN_LEFT) && in.down(BTN_RIGHT)) {
         float d = 22.0f * dt;
         if (speed_ > d) speed_ -= d;
         else if (speed_ < -d) speed_ += d;
         else speed_ = 0.0f;
     }
-    speed_ -= speed_ * 0.25f * dt;    // halka drag
+    speed_ -= speed_ * 0.25f * dt;
 
     // ---- Steering (tez speed par kam mudti hai) ----
     float steerLimit = maxSteer / (1.0f + std::fabs(speed_) * 0.07f);
     float targetSteer = steerIn * steerLimit;
     steer_ += (targetSteer - steer_) * (1.0f - std::exp(-10.0f * dt));
 
-    float yawRate = -(speed_ / wheelBase) * std::tan(steer_);     // daayein steer = yaw ghatta hai
-    if (handbrake) yawRate *= 1.6f;
+    // Left aur Right dono dabane par drift (real feel)
+    bool drift = driven && in.down(BTN_LEFT) && in.down(BTN_RIGHT);
+
+    float yawRate = -(speed_ / wheelBase) * std::tan(steer_);
+    if (drift) yawRate *= 1.6f;
     yaw_ += yawRate * dt;
 
     // ---- Move ----

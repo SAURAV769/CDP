@@ -23,7 +23,7 @@ public:
     bool onGround() const { return onGround_; }
     bool sprinting() const { return sprinting_; }
     std::function<float(float, float)> groundFn;   // (x, z) -> zameen ki unchai
-    
+
     // ---- Tuning ----
     float walkSpeed = 4.5f;       // meter/second
     float runSpeed = 8.0f;
@@ -32,6 +32,11 @@ public:
     float radius = 0.4f;
     float height = 1.8f;
     float worldHalfSize = 97.0f;  // is se bahar nahi ja sakta (zameen 100 tak hai)
+
+    // Weapons
+    enum class Weapon { PISTOL, RIFLE, SHOTGUN };
+    Weapon currentWeapon = Weapon::PISTOL;
+    float weaponSwitchDelay = 0.0f;
 
 private:
     void buildMeshes();

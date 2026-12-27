@@ -12,13 +12,13 @@ float Input::buttonX(Btn b, int w, int h, bool drive) {
         }
     }
     switch (b) {
-        case BTN_ACTION: return (float)w - 0.10f * u;       // EXIT
-        case BTN_JUMP:   return (float)w - 0.30f * u;       // DRIFT
-        case BTN_SPRINT: return (float)w - 0.10f * u;       // BOOST
-        case BTN_GAS:    return (float)w - 0.14f * u;
-        case BTN_BRAKE:  return (float)w - 0.38f * u;
-        case BTN_LEFT:   return 0.14f * u;
-        default:         return 0.36f * u;                  // RIGHT
+        case BTN_ACTION: return 0.20f * u;                  // EXIT
+        case BTN_JUMP:   return 0.35f * u;                  // DRIFT
+        case BTN_SPRINT: return 0.20f * u;                  // BOOST
+        case BTN_GAS:    return 0.35f * u;
+        case BTN_BRAKE:  return 0.15f * u;
+        case BTN_LEFT:   return (float)w - 0.36f * u;
+        case BTN_RIGHT:  return (float)w - 0.14f * u;
     }
 }
 
@@ -33,12 +33,13 @@ float Input::buttonY(Btn b, int w, int h, bool drive) {
         }
     }
     switch (b) {
-        case BTN_ACTION: return 0.54f * u;
-        case BTN_JUMP:   return 0.62f * u;
-        case BTN_SPRINT: return 0.68f * u;
-        case BTN_GAS:    return 0.87f * u;
-        case BTN_BRAKE:  return 0.88f * u;
-        default:         return 0.80f * u;                  // LEFT, RIGHT
+        case BTN_ACTION: return u - 0.60f * u;              // EXIT
+        case BTN_JUMP:   return u - 0.35f * u;              // DRIFT
+        case BTN_SPRINT: return u - 0.85f * u;              // BOOST
+        case BTN_GAS:    return u - 0.60f * u;              // GAS
+        case BTN_BRAKE:  return u - 0.35f * u;              // BRAKE
+        case BTN_LEFT:
+        case BTN_RIGHT:  return u - 0.40f * u;              // LEFT, RIGHT
     }
 }
 

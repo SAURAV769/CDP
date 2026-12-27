@@ -629,7 +629,7 @@ void NPCSystem::update(float dt) {
             cop.pos.y = hop + 0.16f * cop.fall;
             keepOutPolice(cop);
             if (cop.knockT <= 0.0f) {
-                cop.pos.y = 0.0f;
+                cop.pos.y = groundFn ? groundFn(cop.pos.x, cop.pos.z) : 0.0f;
                 cop.fall = 0.0f;
                 if (cop.hp <= 0.0f) cop.hp = cop.maxHp * 0.6f;
             }
@@ -637,7 +637,7 @@ void NPCSystem::update(float dt) {
             continue;
         }
 
-        cop.pos.y = 0.0f;
+        cop.pos.y = groundFn ? groundFn(cop.pos.x, cop.pos.z) : 0.0f;
         cop.fall = 0.0f;
         if (cop.hp < cop.maxHp && cop.hurtT <= 0.0f)
             cop.hp = std::min(cop.maxHp, cop.hp + 4.0f * dt);

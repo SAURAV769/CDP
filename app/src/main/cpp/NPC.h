@@ -46,6 +46,7 @@ public:
     void init(int pedCount = 36, int carCount = 12);
     void update(float dt);
     void setCollision(const Collision* c) { world_ = c; }
+    std::function<float(float, float)> groundFn;   // (x, z) -> zameen ki unchai
     void setPlayerPos(Vec3 p) { playerPos_ = p; }
     void setFocusPos(Vec3 p) { focusPos_ = p; }
     // Wanted / Police system
