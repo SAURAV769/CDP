@@ -289,8 +289,8 @@ struct Game {
         cars[2].init(Vec3(-53.3f, 0, 30),   0.0f,        Vec3(0.98f, 0.82f, 0.15f));
         cars[3].init(Vec3( 53.3f, 0, -40),  PI,          Vec3(0.95f, 0.45f, 0.70f));
         cars[4].init(Vec3( 22.0f, 0, 5.3f),  PI * 0.5f,  Vec3(0.92f, 0.92f, 0.95f));
-        // Police car near hospital area - drivable with round wheels
-        cars[5].init(Vec3(-71.5f, 0, 68.5f), 0.0f, Vec3(0.08f, 0.08f, 0.09f));
+        // Police car at police station - drivable with round wheels
+        cars[5].init(Vec3(20.0f, 0, -20.0f), 0.0f, Vec3(0.08f, 0.08f, 0.09f));
         
         npcs.init();
         npcs.addStaff(world.staff());
