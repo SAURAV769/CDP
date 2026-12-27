@@ -167,10 +167,9 @@ void buildPoliceStation(MeshBuilder& b, Collision& col, float cx, float cz,
         b.addBox(W(x - 0.3f, 1.5f, z - 0.25f), Vec3(0.5f, 0.12f, 0.3f), Vec3(0.95f, 0.10f, 0.10f));
         b.addBox(W(x + 0.3f, 1.5f, z - 0.25f), Vec3(0.5f, 0.12f, 0.3f), Vec3(0.10f, 0.25f, 0.95f));
         // Round tyres for police cars (same style as in Vehicle.cpp)
-        // Lowered y=0.1f to avoid z-fighting with car body (body y 0.275-0.825)
         for (int sx = -1; sx <= 1; sx += 2)
             for (int sz = -1; sz <= 1; sz += 2)
-                addWheel(b, x + 0.95f * sx, 0.1f, z + 1.3f * sz, 0.35f,
+                addWheel(b, x + 0.95f * sx, 0.35f, z + 1.3f * sz, 0.35f,
                           Vec3(0.08f, 0.08f, 0.09f),   // tyre
                           Vec3(0.70f, 0.70f, 0.75f),   // hub
                           Vec3(0.88f, 0.88f, 0.92f));  // spoke
